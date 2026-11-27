@@ -153,7 +153,17 @@ def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
         rearm(table, args.ref, engine, store, apply=args.apply, now=now, run_id=run_id)
         return EXIT_OK
-    raise NotImplementedError(f"fix {args.action} is not wired yet")
+    if args.action == "quarantine":
+        from .fixes.quarantine import quarantine
+
+        quarantine(table, args.ref, engine, store, apply=args.apply, max_rows=args.max_rows, now=now, run_id=run_id)
+        return EXIT_OK
+    if args.action == "restore":
+        from .fixes.restore import restore
+
+        restore(table, args.ref, args.file, store, apply=args.apply, now=now, run_id=run_id)
+        return EXIT_OK
+    raise AssertionError(f"unknown fix {args.action}")  # the parser allows only the four above
 
 
 def _check(args, env, catalog, engine, store, now, run_id) -> int:

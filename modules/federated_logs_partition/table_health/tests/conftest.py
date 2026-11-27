@@ -133,3 +133,41 @@ def append_parquet(table, path, rows: int, hour_value: int, props=None):
         with tx.update_snapshot(snapshot_properties=props or {}).fast_append() as fa:
             fa.append_data_file(df)
     return "file://" + str(path)
+
+
+class FakeEngine:
+    """An in-memory managed compactor: stores the configuration it is sent and returns it on read."""
+
+    catalog_id = "111122223333"
+
+    def __init__(self, runs=(), *, enabled=True, readable=True):
+        import copy
+
+        self._copy = copy.deepcopy
+        self.configuration = {"roleArn": "arn:aws:iam::111122223333:role/opt", "enabled": enabled,
+                              "compactionConfiguration": {"icebergConfiguration": {"strategy": "binpack"}}}
+        self.runs = list(runs)
+        self.readable = readable
+        self.sent = []
+
+    def get_state(self, ref):
+        from table_health.model import OptimizerState
+
+        return OptimizerState(enabled=self.configuration["enabled"], configuration=self._copy(self.configuration),
+                              runs=list(self.runs))
+
+    def set_configuration(self, ref, configuration):
+        self.sent.append(self._copy(configuration))
+        self.configuration = self._copy(configuration)
+
+    def can_read_table_location(self, ref):
+        return self.readable
+
+
+def failing_runs(now, error, hours=(1, 2)):
+    from datetime import timedelta
+
+    from table_health.model import OptimizerRun
+
+    return [OptimizerRun(now - timedelta(hours=h), now - timedelta(hours=h) + timedelta(minutes=10), "failed", error)
+            for h in hours]
