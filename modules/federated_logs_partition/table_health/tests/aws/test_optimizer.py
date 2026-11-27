@@ -106,13 +106,13 @@ def test_can_read_table_location(decision, expected):
     glue, iam = client("glue"), client("iam")
     doc = json.loads((FIXTURES / "optimizer_states" / "compaction_healthy.json").read_text())
     role = doc["get_table_optimizer"]["TableOptimizer"]["configuration"]["roleArn"]
-    with Stubber(glue) as gs, Stubber(iam) as ist:
+    with Stubber(glue) as gs, Stubber(iam) as iam_stub:
         gs.add_response("get_table_optimizer", _dates(doc["get_table_optimizer"]), None)
         gs.add_response("list_table_optimizer_runs", _dates(doc["list_table_optimizer_runs"]), None)
         gs.add_response("get_table", {"Table": {"Name": REF.table, "StorageDescriptor": {
             "Location": "s3://acme-data/warehouse/fed_logs_acme.db/logs_app"}}},
             {"CatalogId": ACCOUNT, "DatabaseName": REF.database, "Name": REF.table})
-        ist.add_response("simulate_principal_policy",
+        iam_stub.add_response("simulate_principal_policy",
                          {"EvaluationResults": [{"EvalActionName": "s3:GetObject", "EvalDecision": decision}]},
                          {"PolicySourceArn": role, "ActionNames": ["s3:GetObject"],
                           "ResourceArns": ["arn:aws:s3:::acme-data/warehouse/fed_logs_acme.db/logs_app/*"]})
