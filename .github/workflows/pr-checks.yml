@@ -222,3 +222,48 @@ jobs:
         env:
           TABLE_HEALTH_TABLES: ${{ runner.temp }}/tables
         run: '"$RUNNER_TEMP/run/bin/python" -m pytest -q'
+
+  # Level 4: Spark's rewrite_data_files fails on the broken test tables before each fix and succeeds after.
+  table-health-spark:
+    name: Table health — Spark before and after
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/federated_logs_partition/table_health
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Python 3.12 (test data)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build the test tables
+        run: |
+          python -m venv "$RUNNER_TEMP/gen"
+          "$RUNNER_TEMP/gen/bin/pip" install -q "pyiceberg[sql-sqlite,pyarrow]==0.12.0" boto3
+          "$RUNNER_TEMP/gen/bin/python" -I tests/data/make_test_tables.py "$RUNNER_TEMP/tables"
+
+      - name: Setup Python 3.9
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.9"
+
+      - name: Install the package and pyspark
+        run: |
+          python -m venv "$RUNNER_TEMP/run"
+          "$RUNNER_TEMP/run/bin/pip" install -q "pyiceberg[glue,sql-sqlite]==0.10.0" pyarrow==14.0.2 "numpy<2" pyspark==3.5.3 pytest
+          "$RUNNER_TEMP/run/bin/pip" install -q --no-deps -e .
+
+      - name: Test
+        env:
+          TABLE_HEALTH_TABLES: ${{ runner.temp }}/tables
+          TABLE_HEALTH_SPARK: "1"
+        run: '"$RUNNER_TEMP/run/bin/python" -m pytest -q tests/spark'
