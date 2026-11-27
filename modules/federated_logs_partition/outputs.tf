@@ -53,3 +53,12 @@ output "partition_ids" {
     for k, v in newrelic_federated_logs_partition.this : k => v.id
   }
 }
+output "table_health_job_name" {
+  description = "Name of the Glue job that checks every table's compaction health (read-only)."
+  value       = aws_glue_job.table_health.name
+}
+
+output "table_health_fix_job_name" {
+  description = "Name of the Glue job that runs table health fixes. Start it with --CLI set to the fix command."
+  value       = aws_glue_job.table_health_fix.name
+}

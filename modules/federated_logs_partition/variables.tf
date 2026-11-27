@@ -173,3 +173,9 @@ variable "newrelic_account_id" {
   description = "New Relic account ID."
   type        = number
 }
+
+variable "table_health_schedule" {
+  description = "Glue cron schedule for the read-only table health check of every table in the setup's database. null turns the schedule off; the fix job never has one."
+  type        = string
+  default     = "cron(17 * * * ? *)"
+}
