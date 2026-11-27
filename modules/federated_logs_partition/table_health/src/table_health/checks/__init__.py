@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List, Mapping, Optional
 
-from .. import config
+from .. import attribution, config
 from ..model import Cause, Engine, TableRef, TableReport, Verdict
 from ..walk import walk
 from . import deep as deep_checks
@@ -28,6 +28,7 @@ def check(
     report = TableReport(run_id=run_id, setup=setup, ref=ref, checked_at=now)
     snaps = quick.snapshot_infos(table)
 
+    attributed_runs = []
     if engine is not None:
         state = engine.get_state(ref)
         report.optimizer = state
@@ -38,6 +39,7 @@ def check(
         if state is not None:
             report.failed_runs = [r for r in state.runs if r.status == "failed"]
             report.numbers["consecutiveFailures"] = quick.consecutive_failures(state)
+            attributed_runs = attribution.failed_runs_since_last_replace(state.runs, snaps)
 
     q2, note = quick.q2_progress(snaps, now)
     if note:
@@ -56,11 +58,37 @@ def check(
         snapshotCount=sizes["snapshotCount"],
     )
 
-    if deep or report.findings:
-        _deep(table, report, now, all_settled=bool(report.failed_runs) or q2 is not None,
+    # Failed runs need evidence B to be attributed, so they trigger the deep checks too.
+    if deep or report.findings or attributed_runs:
+        _deep(table, report, now, all_settled=bool(attributed_runs) or q2 is not None,
               max_footer_reads=max_footer_reads)
+    if engine is not None:
+        att = attribution.attribute(
+            attributed_runs, report.findings,
+            can_read_location=lambda: engine.can_read_table_location(ref),
+            coverage_complete=report.deep is None or report.deep["coverage"] == "complete",
+            consecutive_failures=report.numbers["consecutiveFailures"] or 0)
+        report.attribution, report.cause = att, att.cause
+        q3 = report.finding("Q3")
+        if att.resource_limits and q3 is not None:
+            q3.verdict = Verdict.BLOCKED
+            q3.detail["resourceLimits"] = True
+    report.cause_confirmed = attribution.cause_confirmed(snaps)
+    files, rows = _quarantined_totals(snaps)
+    report.numbers.update(quarantinedFiles=files, quarantinedRows=rows)
     report.next_steps = next_steps(report)
     return report
+
+
+def _quarantined_totals(snaps) -> "tuple[int, int]":
+    """Files and rows our quarantines hid, net of restores, from the retained snapshot history."""
+    files = rows = 0
+    for s in snaps:
+        sign = {"quarantine": 1, "restore": -1}.get(s.summary.get(config.PROP_ACTION, ""), 0)
+        if sign:
+            files += sign * int(s.summary.get(config.PROP_FILES, "0") or 0)
+            rows += sign * int(s.summary.get(config.PROP_ROWS, "0") or 0)
+    return files, rows
 
 
 def _deep(table, report: TableReport, now: datetime, *, all_settled: bool, max_footer_reads: int) -> None:

@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-11-27T09:00:00+00:00",
+  "note": "Invented text, not a recorded Glue error. PR 6 replaces it with real infrastructure failures.",
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_test",
+    "TableName": "t",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T08:00:00+00:00",
+        "endTimestamp": "2026-11-27T08:12:00+00:00",
+        "error": "SlowDown: Please reduce your request rate"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T07:00:00+00:00",
+        "endTimestamp": "2026-11-27T07:12:00+00:00",
+        "error": "SlowDown: Please reduce your request rate"
+      }
+    ]
+  }
+}

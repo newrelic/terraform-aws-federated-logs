@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-11-27T09:00:00+00:00",
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_test",
+    "TableName": "t",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T08:00:00+00:00",
+        "endTimestamp": "2026-11-27T08:12:00+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T07:00:00+00:00",
+        "endTimestamp": "2026-11-27T07:12:00+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records"
+      }
+    ]
+  }
+}

@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import secrets
 import sys
-from datetime import datetime
-from typing import List, Mapping, Optional
+from datetime import datetime, timezone
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from .model import InvariantFailed, Refused, TableRef
 
@@ -97,8 +98,81 @@ def main(argv: List[str], env: Optional[Mapping[str, str]] = None) -> int:
         return EXIT_INVARIANT
 
 
+def catalog_properties(env: Mapping[str, str]) -> Tuple[str, Dict[str, str]]:
+    """The catalog name and properties from PYICEBERG_* variables, named the way pyiceberg names them.
+
+    pyiceberg reads these from os.environ itself; parsing them here also covers the Glue job, which hands
+    main() an environment built from its job arguments.
+    """
+    name = env.get("PYICEBERG_DEFAULT_CATALOG", "default")
+    prefix = f"PYICEBERG_CATALOG__{name.upper()}__"
+    props = {}
+    for key, value in env.items():
+        if key.startswith(prefix):
+            props[key[len(prefix):].lower().replace("__", ".").replace("_", "-")] = value
+    return name, props
+
+
+def _engine(catalog):
+    if type(catalog).__name__ != "GlueCatalog":
+        return None
+    from .aws.catalog import engine_for  # boto3 only when the catalog is Glue
+
+    return engine_for(catalog.properties)
+
+
+def report_store(env: Mapping[str, str], run_id: str, props: Mapping[str, str], *, local_default: bool):
+    from .sinks.file import ReportStore
+
+    if env.get("REPORT_BUCKET"):
+        return ReportStore(f"s3://{env['REPORT_BUCKET']}/table-health/{run_id}", props)
+    base = env.get("TABLE_HEALTH_REPORT_DIR") or ("." if local_default else None)
+    return ReportStore(os.path.join(os.path.abspath(base), "table-health", run_id)) if base else None
+
+
 def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
-    raise NotImplementedError(f"{args.command} is not wired yet")
+    from pyiceberg.catalog import load_catalog
+
+    now = datetime.now(timezone.utc)
+    run_id = new_run_id(now)
+    name, props = catalog_properties(env)
+    catalog = load_catalog(name, **props)
+    engine = _engine(catalog)
+    store = report_store(env, run_id, catalog.properties, local_default=args.command == "fix")
+    if args.command == "check":
+        return _check(args, env, catalog, engine, store, now, run_id)
+    raise NotImplementedError(f"fix {args.action} is not wired yet")
+
+
+def _check(args, env, catalog, engine, store, now, run_id) -> int:
+    from .checks import check
+    from .sinks.file import FileSink
+    from .sinks.stdout import StdoutSink
+
+    if "." in args.target:
+        refs = [TableRef.parse(args.target)]
+    else:
+        refs = [TableRef(args.target, ident[-1]) for ident in sorted(catalog.list_tables(args.target))]
+    sinks = [] if args.json else [StdoutSink()]
+    if store is not None:
+        sinks.append(FileSink(store))
+    reports, errors = [], 0
+    for ref in refs:
+        try:
+            table = catalog.load_table(str(ref))
+            report = check(table, ref, engine, deep=args.deep, now=now, setup=env.get("SETUP", ""), run_id=run_id)
+        except Exception as e:  # one broken table must not hide the rest of the database
+            print(f"error: {ref}: {type(e).__name__}: {e}", file=sys.stderr)
+            errors += 1
+            continue
+        reports.append(report)
+        for sink in sinks:
+            sink.emit(report)
+    for sink in sinks:
+        getattr(sink, "close", lambda: None)()
+    if args.json:
+        print(json.dumps([r.to_json() for r in reports], indent=2))
+    return EXIT_INVARIANT if errors else EXIT_OK
 
 
 def entry() -> None:
