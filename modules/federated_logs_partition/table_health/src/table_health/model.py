@@ -138,6 +138,7 @@ class TableReport:
     deep: Optional[dict] = None
     # Kept for attribution and fixes; never serialized, because error text can hold paths.
     failed_runs: List[OptimizerRun] = field(default_factory=list, repr=False)
+    optimizer: Optional[OptimizerState] = field(default=None, repr=False)
     attribution: Any = field(default=None, repr=False)
     notes: List[str] = field(default_factory=list)
 

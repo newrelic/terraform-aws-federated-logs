@@ -6,12 +6,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from pyiceberg.conversions import from_bytes
 from pyiceberg.manifest import ManifestContent
 from pyiceberg.schema import Schema
 from pyiceberg.types import IcebergType, ListType, MapType, StructType
 
 from .. import config
-from ..model import Certainty, Finding, Verdict
+from ..model import Certainty, Finding, OptimizerState, Verdict
 
 PAGE_VERSION_PROPERTY = "write.parquet.page-version"
 
@@ -119,6 +120,93 @@ def q3_size(
     summary = "Table metadata is large: " + "; ".join(text for _, text in over) + "."
     detail = dict(sizes, over=[key for key, _ in over])
     return Finding("Q3", Verdict.WARN, summary, Certainty.NONE, detail=detail), sizes
+
+
+def consecutive_failures(state: OptimizerState) -> int:
+    """Failed runs in a row from the newest, skipping runs still in progress."""
+    n = 0
+    for r in state.runs:
+        if r.status == "in_progress":
+            continue
+        if r.status != "failed":
+            break
+        n += 1
+    return n
+
+
+def q1_optimizer(
+    state: Optional[OptimizerState],
+    now: datetime,
+    *,
+    has_old_data: bool,
+    warn_failures: int = config.Q1_WARN_FAILURES,
+    block_failures: int = config.Q1_BLOCK_FAILURES,
+    stall_hours: float = config.Q1_STALL_HOURS,
+) -> Optional[Finding]:
+    """Q1: the managed compactor's own state and run history (evidence A)."""
+    if state is None:
+        return Finding("Q1", Verdict.WARN, "The table has no compaction optimizer.", Certainty.NONE,
+                       detail={"consecutiveFailures": 0, "lastRunAt": None, "suspected": False})
+    failures = consecutive_failures(state)
+    last = state.runs[0] if state.runs else None
+    suspected = bool(state.enabled and last is not None and last.status == "failed"
+                     and _hours(now - max(r.started_at for r in state.runs)) > stall_hours)
+    detail = {"consecutiveFailures": failures, "lastRunAt": last.started_at.isoformat() if last else None,
+              "suspected": suspected}
+    if not state.enabled:
+        return Finding("Q1", Verdict.WARN, "The compaction optimizer is disabled.", Certainty.NONE, detail=detail)
+    if last is None:
+        if not has_old_data:
+            return None
+        return Finding("Q1", Verdict.WARN, f"The compaction optimizer has never run, and the table holds data "
+                       f"older than {config.SETTLE_WINDOW_HOURS} hours.", Certainty.NONE, detail=detail)
+    verdict = Verdict.HEALTHY
+    parts = []
+    if failures >= block_failures:
+        verdict = Verdict.BLOCKED
+    elif failures >= warn_failures:
+        verdict = Verdict.WARN
+    if failures:
+        parts.append(f"the last {failures} runs failed")
+    if suspected:
+        verdict = max(verdict, Verdict.STALLED)
+        parts.append(f"no run has started for {int(_hours(now - last.started_at))} h (suspected suspension)")
+    if verdict is Verdict.HEALTHY:
+        return None
+    return Finding("Q1", verdict, "Optimizer enabled; " + ", ".join(parts) + ".", Certainty.NONE, detail=detail)
+
+
+def oldest_partition_hour(table) -> Optional[float]:
+    """The oldest hour (hours since the epoch) any live data manifest covers, from the manifest list only."""
+    current = table.current_snapshot()
+    if current is None:
+        return None
+    specs, schema = table.specs(), table.schema()
+    oldest = None
+    for m in current.manifests(table.io):
+        if m.content != ManifestContent.DATA or not m.partitions:
+            continue
+        spec = specs.get(m.partition_spec_id)
+        if spec is None:
+            continue
+        ptype = spec.partition_type(schema)
+        for i, pf in enumerate(spec.fields):
+            span = {"hour": 1, "day": 24}.get(str(pf.transform))
+            summary = m.partitions[i] if i < len(m.partitions) else None
+            if not span or summary is None or summary.lower_bound is None:
+                continue
+            hour = from_bytes(ptype.fields[i].field_type, summary.lower_bound) * span
+            oldest = hour if oldest is None else min(oldest, hour)
+            break
+    return oldest
+
+
+def has_data_older_than(table, now: datetime, hours: float = config.SETTLE_WINDOW_HOURS) -> bool:
+    oldest = oldest_partition_hour(table)
+    if oldest is not None:
+        return now.timestamp() / 3600 - oldest > hours
+    snaps = table.metadata.snapshots
+    return bool(snaps) and now.timestamp() * 1000 - min(s.timestamp_ms for s in snaps) > hours * 3_600_000
 
 
 def q4_properties(table) -> Optional[Finding]:

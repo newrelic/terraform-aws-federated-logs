@@ -28,6 +28,17 @@ def check(
     report = TableReport(run_id=run_id, setup=setup, ref=ref, checked_at=now)
     snaps = quick.snapshot_infos(table)
 
+    if engine is not None:
+        state = engine.get_state(ref)
+        report.optimizer = state
+        old = state is not None and state.enabled and not state.runs and quick.has_data_older_than(table, now)
+        q1 = quick.q1_optimizer(state, now, has_old_data=old)
+        if q1 is not None:
+            report.findings.append(q1)
+        if state is not None:
+            report.failed_runs = [r for r in state.runs if r.status == "failed"]
+            report.numbers["consecutiveFailures"] = quick.consecutive_failures(state)
+
     q2, note = quick.q2_progress(snaps, now)
     if note:
         report.notes.append(f"Q2: {note}")
