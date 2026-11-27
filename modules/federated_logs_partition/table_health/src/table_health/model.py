@@ -134,6 +134,7 @@ class TableReport:
     cause_confirmed: bool = False
     numbers: Dict[str, Optional[int]] = field(default_factory=empty_numbers)
     next_steps: List[str] = field(default_factory=list)
+    sizes: Optional[dict] = None
     deep: Optional[dict] = None
     # Kept for attribution and fixes; never serialized, because error text can hold paths.
     failed_runs: List[OptimizerRun] = field(default_factory=list, repr=False)
@@ -161,6 +162,8 @@ class TableReport:
             "numbers": dict(self.numbers),
             "nextSteps": list(self.next_steps),
         }
+        if self.sizes is not None:
+            doc["sizes"] = self.sizes
         if self.deep is not None:
             doc["deep"] = self.deep
         return doc

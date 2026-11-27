@@ -20,11 +20,13 @@ QUARANTINE_MAX_FILES = 10
 QUARANTINE_MAX_ROW_PCT_24H = 1
 CORRUPTED_EXTRA_RETENTION_DAYS = 7
 
-# None until real tables set them (PR 13). While None, Q3 reports its numbers and raises no finding.
-Q3_METADATA_JSON_BYTES: Optional[int] = None
-Q3_MANIFEST_COUNT: Optional[int] = None
-Q3_MANIFEST_TOTAL_BYTES: Optional[int] = None
-Q3_SNAPSHOT_COUNT: Optional[int] = None
+# Provisional until PR 13 calibrates them on real tables. A None value turns that Q3 threshold off.
+# Healthy tables measured 1.2 to 4 MB of metadata.json, 238 manifests and 1.59 GB of manifests;
+# compaction failed on memory limits at 2,057 manifests and about 15 GB.
+Q3_METADATA_JSON_BYTES: Optional[int] = 10_000_000
+Q3_MANIFEST_COUNT: Optional[int] = 650
+Q3_MANIFEST_TOTAL_BYTES: Optional[int] = 5_000_000_000
+Q3_SNAPSHOT_COUNT: Optional[int] = 5_000
 
 WRITER_PREFIX = "pcg-"
 
