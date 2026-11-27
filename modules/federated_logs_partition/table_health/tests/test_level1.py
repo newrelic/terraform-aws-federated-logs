@@ -30,6 +30,17 @@ EXPECTED = {
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_verdict_and_codes(static_table, generated_at, name):
+    report = check(static_table(name), TableRef("fed_logs_test", name), None, deep=True, now=generated_at,
+                   thresholds=TEST_Q3_THRESHOLDS)
+    verdict, codes = EXPECTED[name]
+    assert report.verdict.name == verdict, [f.to_json() for f in report.findings]
+    assert codes <= {f.code for f in report.findings}
+    if verdict == "HEALTHY":
+        assert report.findings == []
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
 def test_quick_codes(static_table, generated_at, name):
     report = check(static_table(name), TableRef("fed_logs_test", name), None, deep=False, now=generated_at,
                    thresholds=TEST_Q3_THRESHOLDS)

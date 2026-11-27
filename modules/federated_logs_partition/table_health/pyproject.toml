@@ -24,4 +24,7 @@ where = ["src"]
 testpaths = ["tests"]
 markers = ["spark: needs Spark 3.5 and Java 17 (set TABLE_HEALTH_SPARK=1)"]
 # pyiceberg 0.10.0's metadata models trip a pydantic 2.12+ deprecation at import time.
-filterwarnings = ["ignore:Using `@model_validator` with mode='after' on a classmethod is deprecated"]
+filterwarnings = [
+    "ignore:Using `@model_validator` with mode='after' on a classmethod is deprecated",
+    "ignore::DeprecationWarning:pyiceberg.expressions.parser",
+]
