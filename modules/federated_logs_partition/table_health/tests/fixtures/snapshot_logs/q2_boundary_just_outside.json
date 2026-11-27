@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "settle": "windows from the plan: Q2 = append in last 1h, no replace in last 6h",
+  "expected": {
+    "flag": true,
+    "verdict": "STALLED",
+    "reason": "last replace 6h10m ago: outside the 6h window"
+  },
+  "snapshots_newest_first": [
+    {
+      "snapshot_id": 1000,
+      "timestamp": "2026-11-27T06:27:01+00:00",
+      "operation": "append"
+    },
+    {
+      "snapshot_id": 1001,
+      "timestamp": "2026-11-27T00:27:01+00:00",
+      "operation": "replace"
+    }
+  ]
+}

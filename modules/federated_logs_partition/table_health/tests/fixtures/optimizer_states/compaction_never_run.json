@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "The spec decides: WARN only when data is older than the settle window.",
+  "expected": {
+    "check": "Q1",
+    "verdict": "WARN if the table has data older than SETTLE_WINDOW_HOURS, else no finding",
+    "reason": "no runs yet"
+  },
+  "get_table_optimizer": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_new",
+    "TableOptimizer": {
+      "type": "compaction",
+      "configuration": {
+        "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+        "enabled": true,
+        "vpcConfiguration": {
+          "glueConnectionName": "acme-glue-vpc-conn"
+        },
+        "compactionConfiguration": {
+          "icebergConfiguration": {
+            "strategy": "binpack",
+            "minInputFiles": 7,
+            "deleteFileThreshold": 3
+          }
+        }
+      },
+      "configurationSource": "USER"
+    }
+  },
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_new",
+    "TableOptimizerRuns": []
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "Boundary between 2 and 4.",
+  "expected": {
+    "check": "Q1",
+    "verdict": "WARN",
+    "reason": "3 consecutive failures: WARN at 2 and 3, BLOCKED at 4"
+  },
+  "get_table_optimizer": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_app",
+    "TableOptimizer": {
+      "type": "compaction",
+      "configuration": {
+        "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+        "enabled": true,
+        "vpcConfiguration": {
+          "glueConnectionName": "acme-glue-vpc-conn"
+        },
+        "compactionConfiguration": {
+          "icebergConfiguration": {
+            "strategy": "binpack",
+            "minInputFiles": 7,
+            "deleteFileThreshold": 3
+          }
+        }
+      },
+      "configurationSource": "USER",
+      "lastRun": {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T05:37:01+00:00",
+        "endTimestamp": "2026-11-27T05:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    }
+  },
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_app",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T05:37:01+00:00",
+        "endTimestamp": "2026-11-27T05:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T04:37:01+00:00",
+        "endTimestamp": "2026-11-27T04:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T03:37:01+00:00",
+        "endTimestamp": "2026-11-27T03:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-27T02:37:01+00:00",
+        "endTimestamp": "2026-11-27T02:57:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    ]
+  }
+}

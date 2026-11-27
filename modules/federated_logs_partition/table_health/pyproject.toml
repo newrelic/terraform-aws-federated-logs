@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "table-health"
+version = "0.1.0"
+description = "Detect and fix stalled compaction on Fed Logs Iceberg tables"
+requires-python = ">=3.9"
+# The Glue job installs exact pins through --additional-python-modules (see table_health.tf).
+dependencies = ["pyiceberg>=0.10.0", "pyarrow>=14.0.2"]
+
+[project.optional-dependencies]
+aws = ["boto3"]
+test = ["pytest", "boto3"]
+
+[project.scripts]
+table-health = "table_health.cli:entry"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["spark: needs Spark 3.5 and Java 17 (set TABLE_HEALTH_SPARK=1)"]

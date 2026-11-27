@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "R1: after re-arm every field must equal this except 'enabled'. 'kit_partial_update' is what pause_lib.sh set_optimizer sends today (roleArn + enabled only): if Glue replaces the whole configuration, minInputFiles/deleteFileThreshold/vpcConfiguration are lost.",
+  "before": {
+    "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+    "enabled": true,
+    "vpcConfiguration": {
+      "glueConnectionName": "acme-glue-vpc-conn"
+    },
+    "compactionConfiguration": {
+      "icebergConfiguration": {
+        "strategy": "binpack",
+        "minInputFiles": 7,
+        "deleteFileThreshold": 3
+      }
+    }
+  },
+  "kit_partial_update": {
+    "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+    "enabled": true
+  },
+  "unknown_future_field_case": {
+    "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+    "enabled": true,
+    "vpcConfiguration": {
+      "glueConnectionName": "acme-glue-vpc-conn"
+    },
+    "compactionConfiguration": {
+      "icebergConfiguration": {
+        "strategy": "binpack",
+        "minInputFiles": 7,
+        "deleteFileThreshold": 3
+      }
+    },
+    "someFutureField": {
+      "keep": "me"
+    }
+  }
+}

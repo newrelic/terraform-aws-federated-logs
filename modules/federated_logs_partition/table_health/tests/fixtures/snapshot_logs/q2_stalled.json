@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "settle": "windows from the plan: Q2 = append in last 1h, no replace in last 6h",
+  "expected": {
+    "flag": true,
+    "verdict": "STALLED",
+    "reason": "append in last hour, last replace 9h ago"
+  },
+  "snapshots_newest_first": [
+    {
+      "snapshot_id": 1000,
+      "timestamp": "2026-11-27T06:32:01+00:00",
+      "operation": "append"
+    },
+    {
+      "snapshot_id": 1001,
+      "timestamp": "2026-11-27T06:07:01+00:00",
+      "operation": "append"
+    },
+    {
+      "snapshot_id": 1002,
+      "timestamp": "2026-11-27T05:37:01+00:00",
+      "operation": "append"
+    },
+    {
+      "snapshot_id": 1003,
+      "timestamp": "2026-11-26T21:37:01+00:00",
+      "operation": "replace"
+    },
+    {
+      "snapshot_id": 1004,
+      "timestamp": "2026-11-26T20:37:01+00:00",
+      "operation": "append"
+    }
+  ]
+}

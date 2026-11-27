@@ -169,3 +169,56 @@ jobs:
           check_hidden: true
           skip: ./.git
           ignore_words_list: enver,NotIn,aks,commitish
+  # ──────────────────────────────────────────────────────────────
+  # Table health (Python package in modules/federated_logs_partition)
+  # ──────────────────────────────────────────────────────────────
+  table-health:
+    name: Table health — Python ${{ matrix.python }} (${{ matrix.pins }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The Glue Python Shell runtime: the pins in table_health.tf. pyarrow 14 needs NumPy 1.x.
+          - python: "3.9"
+            pins: pinned
+            install: "pyiceberg[glue]==0.10.0 pyarrow==14.0.2 numpy<2"
+          - python: "3.14"
+            pins: current
+            install: "pyiceberg[glue,pyarrow] pyarrow"
+    defaults:
+      run:
+        working-directory: modules/federated_logs_partition/table_health
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      # The generator needs pyiceberg 0.12.0, so it runs in its own environment.
+      - name: Setup Python 3.12 (test data)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build and verify the test tables
+        run: |
+          python -m venv "$RUNNER_TEMP/gen"
+          "$RUNNER_TEMP/gen/bin/pip" install -q "pyiceberg[sql-sqlite,pyarrow]==0.12.0" boto3
+          "$RUNNER_TEMP/gen/bin/python" -I tests/data/make_test_tables.py "$RUNNER_TEMP/tables"
+          "$RUNNER_TEMP/gen/bin/python" -I tests/data/verify_tables.py "$RUNNER_TEMP/tables" | tee "$RUNNER_TEMP/verify.log"
+          grep -qx "ALL PASS" "$RUNNER_TEMP/verify.log"
+
+      - name: Setup Python ${{ matrix.python }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the package
+        run: |
+          python -m venv "$RUNNER_TEMP/run"
+          "$RUNNER_TEMP/run/bin/pip" install -q ${{ matrix.install }} "sqlalchemy>=2" pytest boto3
+          "$RUNNER_TEMP/run/bin/pip" install -q --no-deps -e .
+
+      - name: Test
+        env:
+          TABLE_HEALTH_TABLES: ${{ runner.temp }}/tables
+        run: '"$RUNNER_TEMP/run/bin/python" -m pytest -q'

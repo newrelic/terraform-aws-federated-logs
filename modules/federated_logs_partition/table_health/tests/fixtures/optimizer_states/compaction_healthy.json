@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "",
+  "expected": {
+    "check": "Q1",
+    "verdict": "HEALTHY",
+    "reason": "recent completed runs"
+  },
+  "get_table_optimizer": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_audit",
+    "TableOptimizer": {
+      "type": "compaction",
+      "configuration": {
+        "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+        "enabled": true,
+        "vpcConfiguration": {
+          "glueConnectionName": "acme-glue-vpc-conn"
+        },
+        "compactionConfiguration": {
+          "icebergConfiguration": {
+            "strategy": "binpack",
+            "minInputFiles": 7,
+            "deleteFileThreshold": 3
+          }
+        }
+      },
+      "configurationSource": "USER",
+      "lastRun": {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-27T05:57:01+00:00",
+        "endTimestamp": "2026-11-27T06:17:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    }
+  },
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_audit",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-27T05:57:01+00:00",
+        "endTimestamp": "2026-11-27T06:17:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-27T04:57:01+00:00",
+        "endTimestamp": "2026-11-27T05:17:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-27T03:57:01+00:00",
+        "endTimestamp": "2026-11-27T04:17:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    ]
+  }
+}

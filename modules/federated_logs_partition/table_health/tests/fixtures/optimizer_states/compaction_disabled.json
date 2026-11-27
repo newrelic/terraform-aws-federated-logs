@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "enabled=false",
+  "expected": {
+    "check": "Q1",
+    "verdict": "WARN",
+    "reason": "optimizer disabled"
+  },
+  "get_table_optimizer": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_infra",
+    "TableOptimizer": {
+      "type": "compaction",
+      "configuration": {
+        "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+        "enabled": false,
+        "vpcConfiguration": {
+          "glueConnectionName": "acme-glue-vpc-conn"
+        },
+        "compactionConfiguration": {
+          "icebergConfiguration": {
+            "strategy": "binpack",
+            "minInputFiles": 7,
+            "deleteFileThreshold": 3
+          }
+        }
+      },
+      "configurationSource": "USER",
+      "lastRun": {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-25T06:37:01+00:00",
+        "endTimestamp": "2026-11-25T06:57:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    }
+  },
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_infra",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "completed",
+        "startTimestamp": "2026-11-25T06:37:01+00:00",
+        "endTimestamp": "2026-11-25T06:57:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 5800000000,
+            "NumberOfFilesCompacted": 180,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "5800000000",
+          "NumberOfFilesCompacted": "180",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    ]
+  }
+}

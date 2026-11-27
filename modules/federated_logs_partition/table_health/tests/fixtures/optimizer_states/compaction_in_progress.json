@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-11-27T06:37:01+00:00",
+  "note": "rearm step 1 must refuse while a run is in progress.",
+  "expected": {
+    "check": "Q1",
+    "verdict": "WARN",
+    "reason": "2 failures before the in-progress run",
+    "rearm_guard": "refuse: a run is in progress"
+  },
+  "get_table_optimizer": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_app",
+    "TableOptimizer": {
+      "type": "compaction",
+      "configuration": {
+        "roleArn": "arn:aws:iam::111122223333:role/acme-glue-optimizer",
+        "enabled": true,
+        "vpcConfiguration": {
+          "glueConnectionName": "acme-glue-vpc-conn"
+        },
+        "compactionConfiguration": {
+          "icebergConfiguration": {
+            "strategy": "binpack",
+            "minInputFiles": 7,
+            "deleteFileThreshold": 3
+          }
+        }
+      },
+      "configurationSource": "USER",
+      "lastRun": {
+        "eventType": "in_progress",
+        "startTimestamp": "2026-11-27T06:30:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    }
+  },
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_acme",
+    "TableName": "logs_app",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "in_progress",
+        "startTimestamp": "2026-11-27T06:30:01+00:00",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T05:37:01+00:00",
+        "endTimestamp": "2026-11-27T05:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-27T04:37:01+00:00",
+        "endTimestamp": "2026-11-27T04:57:01+00:00",
+        "error": "Invalid REPLACE operation: 2400 added records > 2310 replaced records",
+        "compactionMetrics": {
+          "IcebergMetrics": {
+            "NumberOfBytesCompacted": 0,
+            "NumberOfFilesCompacted": 0,
+            "NumberOfDpus": 2,
+            "JobDurationInHour": 0.33,
+            "DpuHours": 0.66
+          }
+        },
+        "metrics": {
+          "NumberOfBytesCompacted": "0",
+          "NumberOfFilesCompacted": "0",
+          "NumberOfDpus": "2",
+          "JobDurationInHour": "0.33"
+        },
+        "compactionStrategy": "binpack"
+      }
+    ]
+  }
+}
