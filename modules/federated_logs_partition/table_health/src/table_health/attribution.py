@@ -117,30 +117,35 @@ def attribute(
 @dataclass
 class FixGate:
     dedupe: bool = False
+    dedupe_refusal: Optional[str] = None
     quarantine_files: List[str] = field(default_factory=list)
-    reasons: List[str] = field(default_factory=list)
+    quarantine_refusal: Optional[str] = None
+
+    @property
+    def reasons(self) -> List[str]:
+        return [r for r in (self.dedupe_refusal, self.quarantine_refusal) if r]
 
 
 def fix_gate(cause: Cause, findings: Sequence[Finding]) -> FixGate:
     gate = FixGate()
     d1 = next((f for f in findings if f.code == "D1"), None)
     if d1 is None:
-        gate.reasons.append("dedupe: no duplicate references")
+        gate.dedupe_refusal = "no file is referenced more than once"
     elif not d1.detail.get("consistent"):
-        gate.reasons.append("duplicates disagree on row count, size or partition")
+        gate.dedupe_refusal = "duplicates disagree on row count, size or partition"
     elif d1.detail.get("extraRefPct", 100) > config.DEDUPE_MAX_EXTRA_PCT:
-        gate.reasons.append(f"extra references are {d1.detail['extraRefPct']}% of live references "
-                            f"(limit {config.DEDUPE_MAX_EXTRA_PCT}%)")
+        gate.dedupe_refusal = (f"extra references are {d1.detail['extraRefPct']}% of live references "
+                               f"(limit {config.DEDUPE_MAX_EXTRA_PCT}%)")
     elif cause not in (Cause.FILE, Cause.BOTH, Cause.NONE):
-        gate.reasons.append(f"cause is {cause.value}: dedupe needs FILE, BOTH or NONE")
+        gate.dedupe_refusal = f"cause is {cause.value}: dedupe needs FILE, BOTH or NONE"
     else:
         gate.dedupe = True
 
     files = [p for f in findings if f.code in FILE_FINDINGS and f.certainty is Certainty.CERTAIN for p in f.files]
     if not files:
-        gate.reasons.append("quarantine: no file has a certain F1, F2 or F3 finding")
+        gate.quarantine_refusal = "no file has a certain F1, F2 or F3 finding"
     elif cause not in (Cause.FILE, Cause.BOTH):
-        gate.reasons.append(f"cause is {cause.value}: quarantine needs FILE or BOTH")
+        gate.quarantine_refusal = f"cause is {cause.value}: quarantine needs FILE or BOTH"
     else:
         gate.quarantine_files = sorted(set(files))
     return gate

@@ -105,3 +105,31 @@ def data_listing(tables_root: Path, name: str) -> dict:
         st = p.stat()
         out[str(p)] = (st.st_size, st.st_mtime_ns)
     return out
+
+
+def append_parquet(table, path, rows: int, hour_value: int, props=None):
+    """Write `rows` rows into one hour and fast-append the file, without pyiceberg's Parquet code.
+
+    pyiceberg 0.10's writer and add_files need pyarrow features that 14.0.2 (the Glue pin) lacks.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from pyiceberg.manifest import DataFile, DataFileContent, FileFormat
+    from pyiceberg.typedef import Record
+
+    start = datetime.fromtimestamp(hour_value * 3600, timezone.utc)
+    pq.write_table(pa.table({
+        "id": pa.array(range(rows), pa.int64()),
+        "ts": pa.array([start + timedelta(seconds=i) for i in range(rows)], pa.timestamp("us", tz="UTC")),
+        "level": pa.array(["INFO"] * rows), "message": pa.array(["x"] * rows),
+        "status": pa.array([200] * rows, pa.int64()),
+    }), str(path))
+    df = DataFile.from_args(content=DataFileContent.DATA, file_path="file://" + str(path),
+                            file_format=FileFormat.PARQUET, partition=Record(hour_value), record_count=rows,
+                            file_size_in_bytes=os.path.getsize(path))
+    with table.transaction() as tx:
+        with tx.update_snapshot(snapshot_properties=props or {}).fast_append() as fa:
+            fa.append_data_file(df)
+    return "file://" + str(path)

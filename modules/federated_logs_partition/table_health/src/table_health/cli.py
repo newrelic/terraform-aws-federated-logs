@@ -141,6 +141,13 @@ def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     store = report_store(env, run_id, catalog.properties, local_default=args.command == "fix")
     if args.command == "check":
         return _check(args, env, catalog, engine, store, now, run_id)
+    table = catalog.load_table(str(args.ref))
+    print(f"run id     {run_id}\nreport     {store.root}")
+    if args.action == "dedupe":
+        from .fixes.dedupe import dedupe
+
+        dedupe(table, args.ref, engine, store, apply=args.apply, now=now, run_id=run_id)
+        return EXIT_OK
     raise NotImplementedError(f"fix {args.action} is not wired yet")
 
 

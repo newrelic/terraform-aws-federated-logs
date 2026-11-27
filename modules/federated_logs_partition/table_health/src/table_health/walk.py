@@ -49,8 +49,9 @@ def _read_manifest(manifest, io, retries: int):
     return out
 
 
-def walk(table, *, keep: Optional[Set[str]] = None, workers: int = 8, retries: int = 3) -> Walk:
-    snap = table.current_snapshot()
+def walk(table, *, keep: Optional[Set[str]] = None, snapshot_id: Optional[int] = None, workers: int = 8,
+         retries: int = 3) -> Walk:
+    snap = table.snapshot_by_id(snapshot_id) if snapshot_id is not None else table.current_snapshot()
     result = Walk(snapshot_id=snap.snapshot_id if snap else None)
     if snap is None:
         return result
