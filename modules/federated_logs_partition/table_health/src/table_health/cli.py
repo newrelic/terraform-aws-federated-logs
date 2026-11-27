@@ -130,6 +130,27 @@ def report_store(env: Mapping[str, str], run_id: str, props: Mapping[str, str], 
     return ReportStore(os.path.join(os.path.abspath(base), "table-health", run_id)) if base else None
 
 
+def newrelic_sink(env: Mapping[str, str]):
+    """The New Relic sink, when an account id and a key are configured. A key secret is read once, here."""
+    account = env.get("NR_ACCOUNT_ID")
+    if not account:
+        return None
+    key = env.get("NR_INSERT_KEY")
+    if not key and env.get("NR_KEY_SECRET_ARN"):
+        try:
+            from .aws.glue_job import read_secret
+
+            key = read_secret(env["NR_KEY_SECRET_ARN"])
+        except Exception as e:
+            print(f"New Relic key not read ({type(e).__name__}); no events this run", file=sys.stderr)
+            return None
+    if not key:
+        return None
+    from .sinks.newrelic import NewRelicSink
+
+    return NewRelicSink(account, key, env.get("NR_REGION") or "US")
+
+
 def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     from pyiceberg.catalog import load_catalog
 
@@ -178,6 +199,9 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
     sinks = [] if args.json else [StdoutSink()]
     if store is not None:
         sinks.append(FileSink(store))
+    nr = newrelic_sink(env)
+    if nr is not None:
+        sinks.append(nr)
     reports, errors = [], 0
     for ref in refs:
         try:
