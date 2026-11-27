@@ -148,6 +148,11 @@ def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
         dedupe(table, args.ref, engine, store, apply=args.apply, now=now, run_id=run_id)
         return EXIT_OK
+    if args.action == "rearm":
+        from .fixes.rearm import rearm
+
+        rearm(table, args.ref, engine, store, apply=args.apply, now=now, run_id=run_id)
+        return EXIT_OK
     raise NotImplementedError(f"fix {args.action} is not wired yet")
 
 
