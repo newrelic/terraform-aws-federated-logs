@@ -45,7 +45,7 @@ def _raise_interrupt(signum, frame):
 
 
 @contextmanager
-def _sigterm_as_interrupt():
+def sigterm_as_interrupt():
     """A stopped Glue job gets SIGTERM; turn it into an exception so the restore still runs."""
     try:
         previous = signal.signal(signal.SIGTERM, _raise_interrupt)
@@ -91,7 +91,7 @@ def optimizer_disabled(engine, ref: TableRef, state: OptimizerState, store, out:
     saved = copy.deepcopy(state.configuration)
     store.write_json(f"optimizer/{ref}.before.json", saved)
     try:
-        with _sigterm_as_interrupt():
+        with sigterm_as_interrupt():
             _set_and_verify(engine, ref, saved, enabled=False)
             yield saved
             _set_and_verify(engine, ref, saved, enabled=True)

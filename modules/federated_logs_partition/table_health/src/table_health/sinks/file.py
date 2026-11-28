@@ -55,8 +55,10 @@ class FileSink:
         self.reports: List[TableReport] = []
 
     def emit(self, report: TableReport) -> None:
+        """Rewrite both files after every table, so a timeout or a crash keeps what was already checked."""
         self.reports.append(report)
-
-    def close(self) -> None:
         self.store.write_json("report.json", [r.to_json() for r in self.reports])
         self.store.write_text("report.md", "\n".join(render_text(r) for r in self.reports))
+
+    def close(self) -> None:
+        pass

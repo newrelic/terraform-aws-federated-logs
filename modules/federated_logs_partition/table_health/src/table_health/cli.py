@@ -196,6 +196,8 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
         refs = [TableRef.parse(args.target)]
     else:
         refs = [TableRef(args.target, ident[-1]) for ident in sorted(catalog.list_tables(args.target))]
+    from .fixes.rearm import sigterm_as_interrupt
+
     sinks = [] if args.json else [StdoutSink()]
     if store is not None:
         sinks.append(FileSink(store))
@@ -203,19 +205,40 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
     if nr is not None:
         sinks.append(nr)
     reports, errors = [], 0
-    for ref in refs:
-        try:
-            table = catalog.load_table(str(ref))
-            report = check(table, ref, engine, deep=args.deep, now=now, setup=env.get("SETUP", ""), run_id=run_id)
-        except Exception as e:  # one broken table must not hide the rest of the database
-            print(f"error: {ref}: {type(e).__name__}: {e}", file=sys.stderr)
-            errors += 1
-            continue
-        reports.append(report)
+
+    def emit(report):
+        nonlocal errors
+        for sink in list(sinks):
+            try:
+                sink.emit(report)
+            except Exception as e:  # one failing sink must not stop the others; drop it after its first error
+                print(f"error: report sink {type(sink).__name__} failed: {type(e).__name__}: {e}", file=sys.stderr)
+                sinks.remove(sink)
+                errors += 1
+
+    try:
+        with sigterm_as_interrupt():
+            for ref in refs:
+                try:
+                    table = catalog.load_table(str(ref))
+                    report = check(table, ref, engine, deep=args.deep, now=now, setup=env.get("SETUP", ""),
+                                   run_id=run_id)
+                except Exception as e:  # one broken table must not hide the rest of the database
+                    print(f"error: {ref}: {type(e).__name__}: {e}", file=sys.stderr)
+                    errors += 1
+                    continue
+                reports.append(report)
+                emit(report)
+    except KeyboardInterrupt as e:  # SIGTERM from a job timeout or stop: report what was checked
+        print(f"error: interrupted ({e}) after {len(reports)} of {len(refs)} tables", file=sys.stderr)
+        errors += 1
+    finally:
         for sink in sinks:
-            sink.emit(report)
-    for sink in sinks:
-        getattr(sink, "close", lambda: None)()
+            try:
+                getattr(sink, "close", lambda: None)()
+            except Exception as e:
+                print(f"error: report sink {type(sink).__name__} failed: {type(e).__name__}: {e}", file=sys.stderr)
+                errors += 1
     if args.json:
         print(json.dumps([r.to_json() for r in reports], indent=2))
     return EXIT_INVARIANT if errors else EXIT_OK
