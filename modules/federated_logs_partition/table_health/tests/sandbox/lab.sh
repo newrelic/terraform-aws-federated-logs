@@ -3,7 +3,7 @@
 #
 #   lab.sh plan | apply        Terraform: buckets, databases, optimizer role, and the table health jobs
 #   lab.sh tables <kind>       create the induced-fault tables for one setup (dup, file or infra)
-#   lab.sh optimizers          enable Glue compaction on every lab table
+#   lab.sh optimizers <kind>   enable Glue compaction on the finished tables of one setup
 #   lab.sh status              optimizer runs per table
 #   lab.sh down                destroy everything the lab created (asks first)
 set -euo pipefail
@@ -59,10 +59,14 @@ case "${1:-}" in
       --work "$PKG/.generated/lab/$kind"
     ;;
   optimizers)
+    kind="${2:?usage: lab.sh optimizers dup|file|infra}"
     acct="$(account)"
     role="arn:aws:iam::$acct:role/th-lab-glue-optimizer"
     config="{\"roleArn\":\"$role\",\"enabled\":true,\"compactionConfiguration\":{\"icebergConfiguration\":{\"strategy\":\"binpack\",\"minInputFiles\":5,\"deleteFileThreshold\":1}}}"
     lab_tables | while read -r db table; do
+      [[ "$db" == "th_lab_$kind" ]] || continue
+      # Only tables the generator finished: a table still being built has data files not yet uploaded.
+      if [[ ! -f "$PKG/.generated/lab/$kind/expected/$table.json" ]]; then echo "skipped  $db.$table (incomplete)"; continue; fi
       if aws_ glue get-table-optimizer --catalog-id "$acct" --database-name "$db" --table-name "$table" \
            --type compaction >/dev/null 2>&1; then
         echo "exists   $db.$table"
