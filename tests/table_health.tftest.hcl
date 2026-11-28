@@ -128,6 +128,14 @@ run "test_table_health_jobs_and_schedule" {
   }
 
   assert {
+    # Glue Python Shell imports --extra-py-files only as .py, .egg or .whl; a plain .zip is downloaded and ignored.
+    condition = alltrue([for j in [aws_glue_job.table_health, aws_glue_job.table_health_fix] :
+      can(regex("^s3://newrelic-fed-logs-inttest-health-artifacts/scripts/table_health-[0-9][0-9.]*-py3-none-any\\.whl$", j.default_arguments["--extra-py-files"]))
+    ])
+    error_message = "--extra-py-files must be the package wheel, got ${aws_glue_job.table_health.default_arguments["--extra-py-files"]}"
+  }
+
+  assert {
     condition     = length(aws_glue_trigger.table_health) == 1 && aws_glue_trigger.table_health[0].schedule == "cron(17 * * * ? *)"
     error_message = "The default schedule is hourly at minute 17."
   }

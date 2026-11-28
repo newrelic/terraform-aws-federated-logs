@@ -18,24 +18,51 @@ locals {
   }
 }
 
-# Only the package's .py files go into the zip, so the archive is the same on
-# every machine: no __pycache__, no egg-info from a local editable install.
+# The package ships as a wheel: Glue Python Shell installs .whl files given in
+# --extra-py-files and ignores a .zip. Only the package's .py files go in, so
+# the archive is the same on every machine (no __pycache__, no egg-info from a
+# local editable install). pip doesn't check RECORD hashes, so RECORD lists the
+# files without them.
+locals {
+  table_health_src     = "${path.module}/table_health/src"
+  table_health_files   = fileset(local.table_health_src, "table_health/**/*.py")
+  table_health_version = regex("(?m)^version = \"([^\"]+)\"", file("${path.module}/table_health/pyproject.toml"))[0]
+  table_health_wheel   = "table_health-${local.table_health_version}-py3-none-any.whl"
+  table_health_dist    = "table_health-${local.table_health_version}.dist-info"
+  table_health_dist_files = {
+    "METADATA" = "Metadata-Version: 2.1\nName: table-health\nVersion: ${local.table_health_version}\n"
+    "WHEEL"    = "Wheel-Version: 1.0\nGenerator: terraform-archive\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
+    "RECORD" = join("", concat(
+      [for f in sort(tolist(local.table_health_files)) : "${f},,\n"],
+      [for n in ["METADATA", "WHEEL", "RECORD"] : "${local.table_health_dist}/${n},,\n"],
+    ))
+  }
+}
+
 data "archive_file" "table_health_package" {
   type        = "zip"
-  output_path = "${path.module}/.build/table_health.zip"
+  output_path = "${path.module}/.build/${local.table_health_wheel}"
 
   dynamic "source" {
-    for_each = fileset("${path.module}/table_health/src", "table_health/**/*.py")
+    for_each = local.table_health_files
     content {
-      content  = file("${path.module}/table_health/src/${source.value}")
+      content  = file("${local.table_health_src}/${source.value}")
       filename = source.value
+    }
+  }
+
+  dynamic "source" {
+    for_each = local.table_health_dist_files
+    content {
+      content  = source.value
+      filename = "${local.table_health_dist}/${source.key}"
     }
   }
 }
 
 resource "aws_s3_object" "table_health_package" {
   bucket = aws_s3_bucket.newrelic_artifacts.id
-  key    = "scripts/table_health.zip"
+  key    = "scripts/${local.table_health_wheel}"
   source = data.archive_file.table_health_package.output_path
   etag   = data.archive_file.table_health_package.output_md5
 }
