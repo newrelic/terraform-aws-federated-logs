@@ -276,3 +276,35 @@ def test_cli_quarantine_without_an_engine_refuses(writable_table, tmp_path, caps
            "TABLE_HEALTH_REPORT_DIR": str(tmp_path / "out")}
     assert main(["fix", "quarantine", f"{NAMESPACE}.poisoned_file_in_hour", "--apply", "--max-rows", "100"], env) == 2
     assert "refused: cause is NONE: quarantine needs FILE or BOTH" in capsys.readouterr().out
+
+
+def test_x2_checks_the_files_that_left_even_when_others_appended():
+    from table_health.fixes.quarantine import quarantine_invariants
+    from table_health.walk import LiveRef, Walk
+
+    def w(*paths):
+        return Walk(refs=[LiveRef(p, 10, 100, (1,), 0) for p in paths])
+
+    before, after = w("a", "b", "c"), w("b", "new")  # "c" left too, beside the planned "a"
+    failed = quarantine_invariants(before, after, ["a"], plan_rows=10, audited_rows=10, others_rows=10,
+                                   others_ops={"append"}, within_limits=True)
+    assert any("not exactly the planned ones" in f for f in failed)
+    ok = quarantine_invariants(before, w("b", "c", "new"), ["a"], plan_rows=10, audited_rows=10, others_rows=10,
+                               others_ops={"append"}, within_limits=True)
+    assert ok == []
+
+
+def test_quarantine_survives_a_racing_append(writable_table, tmp_path, generated_at):
+    name = "poisoned_file_in_hour"
+    table = writable_table(name)
+    before = walk(table)
+
+    def hook():
+        other = writable_table.catalog.load_table(f"{NAMESPACE}.{name}")
+        append_parquet(other, tmp_path / "pcg-racer000003.parquet", 3, int(generated_at.timestamp() // 3600) - 2)
+
+    result, out = run_quarantine(table, name, tmp_path, generated_at, engine_for(name, generated_at),
+                                 before_commit=hook)
+    assert result.failed == [] and "another writer committed first" in out
+    after = walk(table.refresh())
+    assert after.live_rows == before.live_rows - result.plan.rows + 3

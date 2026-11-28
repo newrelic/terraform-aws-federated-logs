@@ -90,8 +90,10 @@ def test_commit_race_rebuilds_and_retries(writable_table, tmp_path, generated_at
         hour = int(generated_at.timestamp() // 3600) - 28
         racer["path"] = append_parquet(other, tmp_path / "pcg-racer000001.parquet", 3, hour)
 
+    planned = before.snapshot_id
     result, out = run_dedupe(table, name, tmp_path, generated_at, before_commit=hook)
     assert result.attempts == 2 and "another writer committed first" in out
+    assert result.plan.snapshot_id == planned  # only an append happened, so the plan was kept
     after = walk(table.refresh())
     assert after.duplicates == {}
     assert racer["path"] in after.paths
@@ -111,3 +113,59 @@ def test_cli_dedupe_dry_run_apply_and_refusal(writable_table, tmp_path, capsys):
     assert "verified" in capsys.readouterr().out
     assert main(["fix", "dedupe", f"{NAMESPACE}.dup_over_cap", "--apply"], env) == 2
     assert capsys.readouterr().out.strip().splitlines()[-1].startswith("refused: extra references are 16.7%")
+
+
+def test_appends_during_the_race_keep_the_plan(writable_table, tmp_path, generated_at):
+    """Appends only add paths, so the plan stays valid and no second full walk is needed."""
+    name = "dup_separate_manifests"
+    table = writable_table(name)
+    planned = walk(table).snapshot_id
+
+    def hook():
+        other = writable_table.catalog.load_table(f"{NAMESPACE}.{name}")
+        append_parquet(other, tmp_path / "pcg-racer000002.parquet", 3, int(generated_at.timestamp() // 3600) - 28)
+
+    result, _ = run_dedupe(table, name, tmp_path, generated_at, before_commit=hook)
+    assert result.plan.snapshot_id == planned and result.failed == []
+
+
+def test_a_rewrite_during_the_race_rebuilds_the_plan(writable_table, tmp_path, generated_at):
+    name = "dup_separate_manifests"
+    table = writable_table(name)
+    planned = walk(table).snapshot_id
+
+    def hook():  # another writer rewrites the table: drops one healthy file's reference and adds it back
+        other = writable_table.catalog.load_table(f"{NAMESPACE}.{name}")
+        w = walk(other)
+        path = next(p for p in sorted(w.paths) if p not in w.duplicates)
+        df = walk(other, keep={path}).data_files[path]
+        with other.transaction() as tx:
+            with tx.update_snapshot().overwrite() as ow:
+                ow.delete_data_file(df)
+                ow.append_data_file(df)
+
+    result, _ = run_dedupe(table, name, tmp_path, generated_at, before_commit=hook)
+    assert result.plan.snapshot_id != planned and result.failed == []
+    assert walk(table.refresh()).duplicates == {}
+
+
+def test_retries_stop_at_the_deadline():
+    from pyiceberg.exceptions import CommitFailedException
+
+    from table_health.fixes.invariants import commit_with_retry
+
+    clock = iter([0, 10, 2000]).__next__
+    calls = []
+
+    class Table:
+        def refresh(self):
+            return self
+
+    def attempt(t):
+        calls.append(1)
+        raise CommitFailedException("lost")
+
+    with pytest.raises(CommitFailedException):
+        commit_with_retry(Table(), attempt, retries=5, sleep=lambda s: None, out=io.StringIO(),
+                          deadline_seconds=1800, clock=clock)
+    assert len(calls) == 2  # the third attempt would start past the 30-minute deadline

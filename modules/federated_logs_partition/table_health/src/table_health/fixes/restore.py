@@ -95,7 +95,7 @@ def restore(table, ref: TableRef, copy_path: str, store, *, apply: bool, now: da
     ours = find_our_snapshot(table, run_id, "restore")
     result.committed = ours.snapshot_id
     store.append_line("actions.log", f"{utc_text(now)} restore {ref} snapshot {ours.snapshot_id} {entry['path']}")
-    _, rows = others_rows(table, ours.snapshot_id, before.snapshot_id)
+    _, rows, _ = others_rows(table, ours.snapshot_id, before.snapshot_id)
     after = walk(table, snapshot_id=ours.snapshot_id)
     refs = sum(1 for r in after.refs if r.file_path == entry["path"])
     if refs != 1 or after.live_rows != before.live_rows + entry["rows"] + rows:

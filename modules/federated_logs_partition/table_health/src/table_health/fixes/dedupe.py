@@ -13,8 +13,8 @@ from ..checks import check
 from ..checks.deep import basename, group_hours, hour_label
 from ..model import InvariantFailed, Refused, TableRef, utc_text
 from ..walk import LiveRef, Walk, walk
-from .invariants import commit_with_retry, find_our_snapshot, has_properties, others_rows, ref_counts, \
-    report_failures, snapshot_properties
+from .invariants import commit_with_retry, find_our_snapshot, has_properties, only_appends_since, others_rows, \
+    ref_counts, report_failures, snapshot_properties
 
 
 @dataclass
@@ -135,7 +135,8 @@ def dedupe(
     state = {"plan": plan, "before": before, "hook": before_commit}
 
     def attempt(t):
-        if t.current_snapshot().snapshot_id != state["plan"].snapshot_id:
+        plan_snapshot = state["plan"].snapshot_id
+        if t.current_snapshot().snapshot_id != plan_snapshot and not only_appends_since(t, plan_snapshot):
             state["plan"], state["before"] = build_plan(t, ref, now)
             if state["plan"] is None:
                 return None
@@ -155,7 +156,7 @@ def dedupe(
     result.committed = ours.snapshot_id
     store.append_line("actions.log", f"{utc_text(now)} dedupe {ref} snapshot {ours.snapshot_id} "
                                      f"files={len(plan.files)} rows={plan.extra_rows}")
-    others, rows = others_rows(table, ours.snapshot_id, plan.snapshot_id)
+    others, rows, _ = others_rows(table, ours.snapshot_id, plan.snapshot_id)
     after = walk(table, snapshot_id=ours.snapshot_id)
     result.failed = dedupe_invariants(before, after, plan, others=others, others_rows_=rows, snapshot=ours,
                                       run_id=run_id)

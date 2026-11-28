@@ -20,7 +20,8 @@ from ..checks.deep import basename, group_hours, hour_label
 from ..checks.quick import snapshot_infos
 from ..model import InvariantFailed, Refused, TableRef, utc_text
 from ..walk import Walk, walk
-from .invariants import commit_with_retry, find_our_snapshot, others_rows, report_failures, snapshot_properties
+from .invariants import commit_with_retry, find_our_snapshot, only_appends_since, others_rows, report_failures, \
+    snapshot_properties
 from .rearm import optimizer_disabled
 
 _CHUNK = 8 * 1024 * 1024
@@ -98,6 +99,7 @@ class QuarantinePlan:
     files: List[PlannedFile]
     live_rows: int
     earlier_rows_24h: int
+    data_files: dict = field(default_factory=dict, repr=False)  # path -> DataFile from the plan's walk
 
     @property
     def rows(self) -> int:
@@ -148,7 +150,8 @@ def build_plan(table, ref: TableRef, report, files: List[str], now: datetime) ->
                 manifest_size=r.file_size_in_bytes,
                 evidence={"summary": f.summary, **{k: v for k, v in entry.items() if k not in ("path", "rows")}}))
     plan = QuarantinePlan(table=str(ref), snapshot_id=w.snapshot_id, files=planned, live_rows=w.live_rows,
-                          earlier_rows_24h=_earlier_rows(table, now))
+                          earlier_rows_24h=_earlier_rows(table, now),
+                          data_files={p.path: w.data_files[p.path] for p in planned})
     return plan, w
 
 
@@ -163,17 +166,34 @@ def _print_plan(plan: QuarantinePlan, out: IO[str]) -> None:
           "and `table-health fix restore` adds it back.", file=out)
 
 
-def _commit(table, files: List[str], props: dict) -> None:
-    w = walk(table, keep=set(files))
-    missing = [p for p in files if p not in w.data_files]
-    if missing:
-        raise InvariantFailed(f"planned files are no longer live: {', '.join(basename(p) for p in missing)}")
+def _commit(table, plan: QuarantinePlan, props: dict) -> None:
+    files = [f.path for f in plan.files]
+    data_files = plan.data_files
+    if not only_appends_since(table, plan.snapshot_id):  # something rewrote the table: find the files again
+        data_files = walk(table, keep=set(files)).data_files
+        missing = [p for p in files if p not in data_files]
+        if missing:
+            raise InvariantFailed(f"planned files are no longer live: {', '.join(basename(p) for p in missing)}")
     with table.transaction() as tx:
         # A file-level delete snapshot: the public API deletes only by row filter.
         with _OverwriteFiles(operation=Operation.DELETE, transaction=tx, io=table.io,
                              snapshot_properties=props) as op:
             for p in files:
-                op.delete_data_file(w.data_files[p])
+                op.delete_data_file(data_files[p])
+
+
+def quarantine_invariants(before: Walk, after: Walk, paths: List[str], *, plan_rows: int, audited_rows: int,
+                          others_rows: int, others_ops: set, within_limits: bool) -> List[str]:
+    failed = []
+    if after.live_rows != before.live_rows - plan_rows + others_rows or audited_rows != plan_rows:
+        failed.append(f"X2: live rows {after.live_rows:,}, expected {before.live_rows - plan_rows + others_rows:,} "
+                      f"(audit says {audited_rows:,} rows quarantined)")
+    # Appends only add paths, so the set of paths that left the table is checkable unless something else ran.
+    if others_ops <= {"append"} and before.paths - after.paths != set(paths):
+        failed.append("X2: the files that left the table are not exactly the planned ones")
+    if not within_limits:
+        failed.append("X3: the run went past a limit")
+    return failed
 
 
 def quarantine(
@@ -191,6 +211,7 @@ def quarantine(
     max_files: int = config.QUARANTINE_MAX_FILES,
     max_row_pct: float = config.QUARANTINE_MAX_ROW_PCT_24H,
     crash_after_copy: bool = False,
+    before_commit: Optional[Callable[[], None]] = None,
     sleep: Callable[[float], None] = time.sleep,
     retries: int = config.COMMIT_RETRIES,
 ) -> QuarantineResult:
@@ -240,9 +261,12 @@ def quarantine(
         result.audit_path = audit_path
         if crash_after_copy:
             raise RuntimeError("simulated crash between the copy and the commit")
+        hooks = [before_commit] if before_commit else []
 
         def attempt(t):
-            _commit(t, paths, props)
+            if hooks:
+                hooks.pop()()
+            _commit(t, plan, props)
             return t
 
         _, _, table = commit_with_retry(table, attempt, retries=retries, sleep=sleep, out=out)
@@ -253,17 +277,11 @@ def quarantine(
     store.append_line("actions.log", f"{utc_text(now)} quarantine {ref} snapshot {ours.snapshot_id} "
                                      f"files={len(paths)} rows={plan.rows} audit={audit_path}")
 
-    others, rows = others_rows(table, ours.snapshot_id, plan.snapshot_id)
+    _, rows, ops = others_rows(table, ours.snapshot_id, plan.snapshot_id)
     after = walk(table, snapshot_id=ours.snapshot_id)
-    audited_rows = sum(e["rows"] for e in audit["files"])
-    failed = []
-    if after.live_rows != before.live_rows - plan.rows + rows or audited_rows != plan.rows:
-        failed.append(f"X2: live rows {after.live_rows:,}, expected {before.live_rows - plan.rows + rows:,} "
-                      f"(audit says {audited_rows:,} rows quarantined)")
-    if not others and before.paths - after.paths != set(paths):
-        failed.append("X2: the files that left the table are not exactly the planned ones")
-    if len(paths) > max_files or plan.share_pct > max_row_pct:
-        failed.append("X3: the run went past a limit")
+    failed = quarantine_invariants(
+        before, after, paths, plan_rows=plan.rows, audited_rows=sum(e["rows"] for e in audit["files"]),
+        others_rows=rows, others_ops=ops, within_limits=len(paths) <= max_files and plan.share_pct <= max_row_pct)
     result.failed = failed
     if failed:
         report_failures(failed, out)
