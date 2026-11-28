@@ -54,7 +54,7 @@ def _certain_codes(findings: Iterable[Finding]) -> set:
     return {f.code for f in findings if f.certainty is Certainty.CERTAIN and f.code in EVIDENCE_B}
 
 
-def _decide(cls: str, certain: set, *, can_read_location: Callable[[], bool], coverage_complete: bool,
+def _decide(cls: str, certain: set, *, can_read_location: Callable[[], Optional[bool]], coverage_complete: bool,
             q3_over: bool, consecutive_failures: int) -> Cause:
     if cls in ("DUPLICATE_REFS", "TYPE_MISMATCH", "COLUMN_COLLISION"):
         return Cause.FILE if _NEEDS[cls] & certain else Cause.UNEXPLAINED
@@ -63,7 +63,7 @@ def _decide(cls: str, certain: set, *, can_read_location: Callable[[], bool], co
             return Cause.FILE
         if not coverage_complete:
             return Cause.UNEXPLAINED
-        return Cause.INFRA if not can_read_location() else Cause.UNEXPLAINED
+        return Cause.INFRA if can_read_location() is False else Cause.UNEXPLAINED
     if cls == "INFRA":
         if certain:
             return Cause.BOTH
@@ -89,9 +89,13 @@ def attribute(
     q3_over = any(f.code == "Q3" for f in findings)
     read_once: Dict[str, bool] = {}
 
-    def can_read() -> bool:
+    def can_read() -> Optional[bool]:
+        """None when the answer itself failed: an unknown is never evidence of an infrastructure cause."""
         if "v" not in read_once:
-            read_once["v"] = can_read_location()
+            try:
+                read_once["v"] = can_read_location()
+            except Exception:
+                read_once["v"] = None
         return read_once["v"]
 
     result = Attribution()

@@ -233,25 +233,47 @@ def _find_field(schema, fid):
 
 
 def inspect_file(io, ref: LiveRef, schema, name_to_id: Dict[str, int]) -> dict:
-    """Read one file's object size and footer. Never reads row data, except mismatched F1 columns."""
+    """Read one file's object size and footer. Never reads row data, except mismatched F1 columns.
+
+    Only evidence that any reader would fail on goes into `reasons` (F3, certain): a missing object, a size
+    that differs from the manifest, or bytes that don't parse as Parquet. Any other error is ours or the
+    infrastructure's (permissions, throttling, timeouts, a bug here): it goes into `unchecked`, the file
+    counts as not read, and the scan's coverage becomes partial.
+    """
     res = {"path": ref.file_path, "rows": ref.record_count, "reasons": [], "dupColumns": [], "mismatches": [],
-           "convertible": None}
+           "convertible": None, "unchecked": None}
     inp = io.new_input(ref.file_path)
     try:
         size = len(inp)
+    except FileNotFoundError:
+        res["reasons"].append("object missing from storage")
+        return res
     except Exception as e:
-        res["reasons"].append(f"object unreadable: {type(e).__name__}")
+        res["unchecked"] = f"{type(e).__name__}: {str(e)[:200]}"
         return res
     if size != ref.file_size_in_bytes:
         res["reasons"].append(f"size {size} B in storage, {ref.file_size_in_bytes} B in the manifest")
     try:
         with inp.open() as f:
-            pf = pq.ParquetFile(f)
-            md, arrow_schema = pf.metadata, pf.schema_arrow
-            leaves = top_level_leaves(arrow_schema, md.num_columns)
-            _schema_checks(res, pf, md, arrow_schema, leaves, schema, name_to_id)
+            try:
+                pf = pq.ParquetFile(f)
+                md, arrow_schema = pf.metadata, pf.schema_arrow
+            except pa.ArrowInvalid as e:  # the bytes arrived and are not valid Parquet
+                res["reasons"].append(f"footer unreadable: {str(e)[:200]}")
+                return res
+            if res["reasons"]:
+                return res
+            try:
+                leaves = top_level_leaves(arrow_schema, md.num_columns)
+                _schema_checks(res, pf, md, arrow_schema, leaves, schema, name_to_id)
+            except Exception as e:
+                res.update(dupColumns=[], mismatches=[], convertible=None,
+                           unchecked=f"schema check failed: {type(e).__name__}: {str(e)[:200]}")
+    except FileNotFoundError:
+        res["reasons"].append("object missing from storage")
     except Exception as e:
-        res["reasons"].append(f"footer unreadable: {type(e).__name__}: {str(e)[:200]}")
+        if not res["reasons"]:
+            res["unchecked"] = f"{type(e).__name__}: {str(e)[:200]}"
     return res
 
 
@@ -291,7 +313,7 @@ def _convertible(pf, targets: Dict[str, Optional[pa.DataType]]) -> Optional[bool
             return None
         try:
             pc.cast(pf.read(columns=[name]).column(0), target, safe=True)
-        except (pa.ArrowInvalid, pa.ArrowNotImplementedError):
+        except (pa.ArrowInvalid, pa.ArrowNotImplementedError, pa.ArrowTypeError):
             return False
     return True
 
@@ -300,12 +322,17 @@ def footer_checks(table, refs: List[LiveRef], *, max_reads: int = config.MAX_FOO
                   workers: int = 16) -> Tuple[List[Finding], dict]:
     todo = refs[:max_reads]
     coverage = {"coverage": "partial" if len(refs) > max_reads else "complete",
-                "footerReads": len(todo), "footerCandidates": len(refs)}
+                "footerReads": len(todo), "footerCandidates": len(refs), "footerErrors": 0}
     if not todo:
         return [], coverage
     schema, name_to_id = table.schema(), top_level_name_mapping(table)
     with ThreadPoolExecutor(workers) as pool:
         results = list(pool.map(lambda r: inspect_file(table.io, r, schema, name_to_id), todo))
+    unchecked = [r for r in results if r["unchecked"]]
+    if unchecked:
+        coverage.update(coverage="partial", footerErrors=len(unchecked),
+                        firstError=unchecked[0]["unchecked"])
+        results = [r for r in results if not r["unchecked"]]
 
     findings = []
     f3 = [r for r in results if r["reasons"]]

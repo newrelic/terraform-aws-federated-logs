@@ -110,7 +110,7 @@ def test_footer_cap_marks_coverage_partial(static_table, generated_at):
     _, flagged, _ = d2_settled(hours)
     candidates = footer_candidates(hours, flagged, all_settled=False)
     findings, coverage = footer_checks(table, candidates, max_reads=5)
-    assert coverage == {"coverage": "partial", "footerReads": 5, "footerCandidates": 40}
+    assert coverage == {"coverage": "partial", "footerReads": 5, "footerCandidates": 40, "footerErrors": 0}
 
 
 def test_deep_block_in_report(static_table, generated_at):
