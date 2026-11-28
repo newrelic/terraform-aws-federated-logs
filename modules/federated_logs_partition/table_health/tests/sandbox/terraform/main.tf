@@ -17,6 +17,13 @@ variable "region" {
   default = "us-west-2"
 }
 
+# Glue checks at CreateTableOptimizer that the role can read the table, so the denial is added after the
+# role_denied table's optimizer exists: apply with false, create the optimizers, then apply with true.
+variable "deny_role_denied_read" {
+  type    = bool
+  default = true
+}
+
 provider "aws" {
   region = var.region
   default_tags {
@@ -72,7 +79,7 @@ resource "aws_iam_role_policy" "optimizer" {
   role = aws_iam_role.optimizer.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "Data"
         Effect   = "Allow"
@@ -102,13 +109,14 @@ resource "aws_iam_role_policy" "optimizer" {
         Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["arn:aws:logs:${var.region}:${local.account}:log-group:/aws-glue/*"]
       },
+      ], var.deny_role_denied_read ? [
       {
         Sid      = "InducedFaultDenyRead"
         Effect   = "Deny"
         Action   = ["s3:GetObject"]
         Resource = ["${aws_s3_bucket.data["infra"].arn}/${local.role_denied_location}/*"]
       },
-    ]
+    ] : [])
   })
 }
 

@@ -12,7 +12,9 @@ from .model import Cause, Certainty, Finding, OptimizerRun
 ERROR_CLASSES = [
     # The second pattern is Glue's own wording, recorded in the sandbox (2026-11-28).
     ("DUPLICATE_REFS", [r"Invalid REPLACE operation", r"could have added duplicate rows"], {"D1"}),
-    ("TYPE_MISMATCH", [r"Unsupported type", r"ClassCastException"], {"F1"}),
+    # "Unsupported operation invoked" is Glue's text for a mistyped column, and also for the RLE page v2
+    # failure, which has no F1, so that case stays UNEXPLAINED.
+    ("TYPE_MISMATCH", [r"Unsupported type", r"ClassCastException", r"Unsupported operation invoked"], {"F1"}),
     ("COLUMN_COLLISION", [r"Multiple entries with same key"], {"Q5", "F2"}),
     # \bEOF so that EOFException matches and words such as "thereof" don't.
     ("UNREADABLE", [r"Access ?Denied", r"NoSuchKey", r"\bEOF", r"magic number", r"not a Parquet file",

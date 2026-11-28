@@ -65,6 +65,11 @@ def test_every_error_class_row_classifies(cls, patterns, needs):
         assert classify(text.upper()) == cls, text
 
 
+def test_recorded_glue_texts():
+    assert classify("Unsupported operation invoked") == "TYPE_MISMATCH"
+    assert classify("Internal Error") == "UNKNOWN"  # a truncated file and memory pressure both report this
+
+
 def test_unknown_text_and_word_boundaries():
     assert classify("Something we have never seen before") == "UNKNOWN"
     assert classify("Unsupported Parquet page version: 1") == "UNKNOWN"
@@ -77,6 +82,11 @@ ROWS = [
     ("invalid_replace", "dup_separate_manifests", True, Cause.FILE, True, False),
     ("glue_duplicate_safety_check", "dup_separate_manifests", True, Cause.FILE, True, False),
     ("glue_duplicate_safety_check", "healthy", True, Cause.UNEXPLAINED, False, False),
+    ("glue_unsupported_operation", "type_mismatch_unconvertible", True, Cause.FILE, False, True),
+    ("glue_unsupported_operation", "rle_page_version_v2", True, Cause.UNEXPLAINED, False, False),
+    ("glue_internal_error", "truncated_parquet", True, Cause.FILE, False, True),
+    ("glue_internal_error", "duplicate_column_file", True, Cause.FILE, False, True),
+    ("glue_internal_error", "healthy", True, Cause.UNEXPLAINED, False, False),
     ("unsupported_type_long", "type_mismatch_unconvertible", True, Cause.FILE, False, True),
     ("multiple_entries_same_key", "case_collision_columns", True, Cause.FILE, False, False),
     ("s3_access_denied", "truncated_parquet", True, Cause.FILE, False, True),

@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-11-28T04:30:00+00:00",
+  "note": "Recorded from AWS Glue compaction in logging-sandbox on 2026-11-28: the truncated-file, duplicate-column and 1.2 GB-value tables all failed with this text.",
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_test",
+    "TableName": "t",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-28T04:25:00+00:00",
+        "endTimestamp": "2026-11-28T04:27:00+00:00",
+        "error": "Internal Error"
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-28T04:10:00+00:00",
+        "endTimestamp": "2026-11-28T04:12:00+00:00",
+        "error": "Internal Error"
+      }
+    ]
+  }
+}

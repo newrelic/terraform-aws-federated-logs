@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Table health lab in an AWS sandbox account. Every AWS call goes through the cred helper.
 #
-#   lab.sh plan | apply        Terraform: buckets, databases, optimizer role, and the table health jobs
+#   lab.sh plan | apply [-var ...]   Terraform: buckets, databases, optimizer role, table health jobs
 #   lab.sh tables <kind>       create the induced-fault tables for one setup (dup, file or infra)
 #   lab.sh optimizers <kind>   enable Glue compaction on the finished tables of one setup
 #   lab.sh status              optimizer runs per table
@@ -49,7 +49,7 @@ case "${1:-}" in
   apply)
     tf init -input=false >/dev/null
     mapfile -t T < <(targets)
-    tf apply -input=false -auto-approve "${T[@]}" -var "region=$AWS_REGION"
+    tf apply -input=false -auto-approve "${T[@]}" -var "region=$AWS_REGION" "${@:2}"
     ;;
   tables)
     kind="${2:?usage: lab.sh tables dup|file|infra}"

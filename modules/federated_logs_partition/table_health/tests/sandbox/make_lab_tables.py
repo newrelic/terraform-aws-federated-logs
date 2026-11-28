@@ -195,6 +195,32 @@ SCENARIOS = {
 }
 
 
+def dilute(catalog, args):
+    """Append healthy pcg- files to an existing lab table, in an hour that hasn't settled.
+
+    The lab tables are small, so one bad file is a few percent of their rows and every fix refuses on its
+    limits. Real tables hold millions of rows; this brings a lab table to a realistic proportion.
+    """
+    name = table_name(args.dilute)
+    table = catalog.load_table(f"{args.database}.{name}")
+    local_dir = os.path.join(args.work, "dilute", args.dilute)
+    os.makedirs(local_dir, exist_ok=True)
+    dfs = []
+    for i in range(args.dilute_files):
+        path = os.path.join(local_dir, f"pcg-dilute{int(time.time())}{i:04d}.parquet")
+        pq.write_table(mtt.rows(mtt.hour(3), args.dilute_rows), path)
+        df = mtt.parquet_file_to_data_file(table.io, table.metadata, "file://" + path)
+        remote = f"{table.location()}/data/{os.path.basename(path)}"
+        STATE["s3"].upload_file(path, STATE["bucket"], _key(remote))
+        df._data[1] = remote
+        dfs.append(df)
+    with table.transaction() as tx:
+        with tx.update_snapshot().fast_append() as fa:
+            for df in dfs:
+                fa.append_data_file(df)
+    print(f"diluted   {args.database}.{name}: +{len(dfs)} files, +{len(dfs) * args.dilute_rows} rows", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--kind", required=True, choices=sorted(SCENARIOS))
@@ -203,6 +229,9 @@ def main():
     ap.add_argument("--database", required=True)
     ap.add_argument("--work", required=True, help="local directory for the Parquet files and expected/*.json")
     ap.add_argument("--only", nargs="*", help="scenario names to build (default: all for the kind)")
+    ap.add_argument("--dilute", metavar="SCENARIO", help="append healthy files to this existing table instead")
+    ap.add_argument("--dilute-files", type=int, default=10)
+    ap.add_argument("--dilute-rows", type=int, default=1000)
     args = ap.parse_args()
 
     STATE.update(kind=args.kind, bucket=args.bucket, database=args.database,
@@ -210,6 +239,9 @@ def main():
     mtt.Scenario = S3Scenario  # the builders construct mtt.Scenario by name
     catalog = load_catalog("glue", **{"type": "glue", "glue.region": args.region, "s3.region": args.region})
     os.makedirs(os.path.join(args.work, "expected"), exist_ok=True)
+    if args.dilute:
+        dilute(catalog, args)
+        return
 
     for scenario, build in SCENARIOS[args.kind]:
         if args.only and scenario not in args.only:
