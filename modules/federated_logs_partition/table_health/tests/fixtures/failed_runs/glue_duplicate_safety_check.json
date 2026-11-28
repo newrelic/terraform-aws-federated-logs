@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-11-28T04:00:00+00:00",
+  "note": "Recorded from AWS Glue compaction in logging-sandbox on 2026-11-28 (th_lab_dup dup_separate_manifests).",
+  "list_table_optimizer_runs": {
+    "CatalogId": "111122223333",
+    "DatabaseName": "fed_logs_test",
+    "TableName": "t",
+    "TableOptimizerRuns": [
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-28T03:59:14+00:00",
+        "endTimestamp": "2026-11-28T04:00:32+00:00",
+        "error": "Compaction was cancelled by a safety check before it changed the table, because committing it could have added duplicate rows. Your table data is unchanged."
+      },
+      {
+        "eventType": "failed",
+        "startTimestamp": "2026-11-28T03:56:18+00:00",
+        "endTimestamp": "2026-11-28T03:56:49+00:00",
+        "error": "Compaction was cancelled by a safety check before it changed the table, because committing it could have added duplicate rows. Your table data is unchanged."
+      }
+    ]
+  }
+}

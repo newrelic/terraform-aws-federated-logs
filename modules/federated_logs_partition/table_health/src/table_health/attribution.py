@@ -10,7 +10,8 @@ from .model import Cause, Certainty, Finding, OptimizerRun
 
 # (class, patterns, findings that explain it). First match wins; matching is case-insensitive.
 ERROR_CLASSES = [
-    ("DUPLICATE_REFS", [r"Invalid REPLACE operation"], {"D1"}),
+    # The second pattern is Glue's own wording, recorded in the sandbox (2026-11-28).
+    ("DUPLICATE_REFS", [r"Invalid REPLACE operation", r"could have added duplicate rows"], {"D1"}),
     ("TYPE_MISMATCH", [r"Unsupported type", r"ClassCastException"], {"F1"}),
     ("COLUMN_COLLISION", [r"Multiple entries with same key"], {"Q5", "F2"}),
     # \bEOF so that EOFException matches and words such as "thereof" don't.

@@ -48,7 +48,9 @@ def failed_runs(name, now):
 @pytest.mark.parametrize("cls,patterns,needs", ERROR_CLASSES)
 def test_every_error_class_row_classifies(cls, patterns, needs):
     samples = {
-        "DUPLICATE_REFS": ["Invalid REPLACE operation: 55578146 added records > 55474017 replaced records"],
+        "DUPLICATE_REFS": ["Invalid REPLACE operation: 55578146 added records > 55474017 replaced records",
+                           "Compaction was cancelled by a safety check before it changed the table, because "
+                           "committing it could have added duplicate rows. Your table data is unchanged."],
         "TYPE_MISMATCH": ["UnsupportedOperationException: Unsupported type: long",
                           "java.lang.ClassCastException: class UTF8String cannot be cast to class java.lang.Long"],
         "COLUMN_COLLISION": ["IllegalArgumentException: Multiple entries with same key: Host=1 and host=2"],
@@ -73,6 +75,8 @@ def test_unknown_text_and_word_boundaries():
 # The spec's failed-run table: (fixture, table, can_read_table_location, cause, dedupe allowed, quarantine allowed)
 ROWS = [
     ("invalid_replace", "dup_separate_manifests", True, Cause.FILE, True, False),
+    ("glue_duplicate_safety_check", "dup_separate_manifests", True, Cause.FILE, True, False),
+    ("glue_duplicate_safety_check", "healthy", True, Cause.UNEXPLAINED, False, False),
     ("unsupported_type_long", "type_mismatch_unconvertible", True, Cause.FILE, False, True),
     ("multiple_entries_same_key", "case_collision_columns", True, Cause.FILE, False, False),
     ("s3_access_denied", "truncated_parquet", True, Cause.FILE, False, True),
