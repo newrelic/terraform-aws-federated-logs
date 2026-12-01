@@ -19,7 +19,8 @@ aws_() { "$CRED" aws "$PROFILE" -- aws "$@"; }
 tf() { (cd "$HERE/terraform" && "$CRED" aws "$PROFILE" -- terraform "$@"); }
 
 targets() {
-  local t=(aws_s3_bucket.data aws_glue_catalog_database.lab aws_iam_role.optimizer aws_iam_role_policy.optimizer)
+  local t=(aws_s3_bucket.data aws_glue_catalog_database.lab aws_iam_role.optimizer aws_iam_role_policy.optimizer
+           aws_iam_role.race aws_iam_role_policy.race aws_s3_object.race_script aws_glue_job.race)
   for k in "${KINDS[@]}"; do
     for r in aws_s3_bucket.newrelic_artifacts aws_s3_object.table_health_package aws_s3_object.table_health_script \
              aws_iam_role.table_health aws_iam_role_policy.table_health aws_iam_role.table_health_fix \
@@ -44,7 +45,7 @@ case "${1:-}" in
   plan)
     tf init -input=false >/dev/null
     mapfile -t T < <(targets)
-    tf plan -input=false "${T[@]}" -var "region=$AWS_REGION"
+    tf plan -input=false "${T[@]}" -var "region=$AWS_REGION" "${@:2}"
     ;;
   apply)
     tf init -input=false >/dev/null
