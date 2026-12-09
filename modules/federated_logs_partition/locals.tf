@@ -50,6 +50,7 @@ locals {
     { "field-id" = 2, "names" = ["message"] },
     { "field-id" = 3, "names" = ["timestamp"] },
     { "field-id" = 4, "names" = ["guid"] },
+    { "field-id" = 5, "names" = ["entity.guid"] }, # POC (composite_partition)
   ])
 
   # Parameters you always want set — user values override these

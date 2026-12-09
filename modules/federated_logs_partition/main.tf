@@ -93,6 +93,16 @@ EOF
 "string"
 EOF
           }
+          # POC (composite_partition): seeded so the partition spec below can
+          # use it. PCG writes the entity GUID to this column.
+          fields {
+            id       = 5
+            name     = "entity.guid"
+            required = false
+            type     = <<EOF
+"string"
+EOF
+          }
           # NOTE: messageId is intentionally NOT declared as a static field
           # here. PCG generates messageId into attributes["messageId"] via
           # the add_message_id OTEL transform; it's never written as a
@@ -112,6 +122,12 @@ EOF
             name      = "timestamp_hour"
             source_id = 3
             transform = "hour"
+          }
+          # POC (composite_partition): second partition field on entity.guid.
+          fields {
+            name      = "entity_guid"
+            source_id = 5
+            transform = "identity"
           }
           spec_id = 0
         }
