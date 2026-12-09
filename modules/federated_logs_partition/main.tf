@@ -93,11 +93,13 @@ EOF
 "string"
 EOF
           }
-          # POC (composite_partition): seeded so the partition spec below can
-          # use it. PCG writes the entity GUID to this column.
+          # POC (composite_partition_2): seeded so the partition spec below can
+          # use it. Dot-free on purpose: Glue compaction skips partitions whose
+          # identity source column name has a dot (entity.guid) once the column
+          # holds values. Logs must carry attributes["entity_guid"].
           fields {
             id       = 5
-            name     = "entity.guid"
+            name     = "entity_guid"
             required = false
             type     = <<EOF
 "string"
@@ -123,7 +125,7 @@ EOF
             source_id = 3
             transform = "hour"
           }
-          # POC (composite_partition): second partition field on entity.guid.
+          # POC (composite_partition_2): second partition field on entity_guid.
           fields {
             name      = "entity_guid"
             source_id = 5
