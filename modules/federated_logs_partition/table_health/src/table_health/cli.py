@@ -6,10 +6,12 @@ import json
 import os
 import secrets
 import sys
+import time
 from datetime import datetime, timezone
 from typing import Dict, List, Mapping, Optional, Tuple
 
-from .model import InvariantFailed, Refused, TableRef
+from .auto import ACTIONS, APPLIED, DRY_RUN, FAILED, REFUSED, SKIPPED, parse_actions, run_auto
+from .model import InvariantFailed, Refused, TableRef, Verdict
 
 EXIT_OK = 0
 EXIT_INVARIANT = 1
@@ -45,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--deep", action="store_true", help="walk the manifests even when no quick check flags the table")
     check.add_argument("--json", action="store_true", help="print the report as JSON")
 
+    auto = commands.add_parser("auto", help="check, then apply the enabled fixes the findings call for (opt-in)")
+    auto.add_argument("target", metavar="<database>[.<table>]")
+    auto.add_argument("--actions", default=",".join(ACTIONS), metavar="LIST",
+                      help=f"comma-separated subset of {', '.join(ACTIONS)} (default: all)")
+    auto.add_argument("--dry-run", action="store_true", help="print what would run; change nothing")
+
     fix = commands.add_parser("fix", help="change one thing; a dry run unless --apply")
     actions = fix.add_subparsers(dest="action", parser_class=_Parser, required=True)
     for name in ("dedupe", "rearm", "quarantine", "restore"):
@@ -61,9 +69,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def parse_args(argv: List[str]) -> argparse.Namespace:
     args = build_parser().parse_args(argv)
-    if args.command == "check":
+    if args.command in ("check", "auto"):
+        if args.command == "auto":
+            try:
+                args.enabled = parse_actions(args.actions)
+            except ValueError as e:
+                raise UsageError(f"table-health auto: --actions: {e}")
         if not args.target or args.target.count(".") > 1 or args.target.startswith(".") or args.target.endswith("."):
-            raise UsageError(f"table-health check: expected <database>[.<table>], got {args.target!r}")
+            raise UsageError(f"table-health {args.command}: expected <database>[.<table>], got {args.target!r}")
         return args
     try:
         args.ref = TableRef.parse(args.table)
@@ -159,9 +172,11 @@ def _run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     name, props = catalog_properties(env)
     catalog = load_catalog(name, **props)
     engine = _engine(catalog)
-    store = report_store(env, run_id, catalog.properties, local_default=args.command == "fix")
+    store = report_store(env, run_id, catalog.properties, local_default=args.command in ("fix", "auto"))
     if args.command == "check":
         return _check(args, env, catalog, engine, store, now, run_id)
+    if args.command == "auto":
+        return _auto(args, env, catalog, engine, store, now, run_id)
     table = catalog.load_table(str(args.ref))
     print(f"run id     {run_id}\nreport     {store.root}")
     if args.action == "dedupe":
@@ -205,6 +220,7 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
     if nr is not None:
         sinks.append(nr)
     reports, errors = [], 0
+    started = time.monotonic()
 
     def emit(report):
         nonlocal errors
@@ -233,6 +249,7 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
         print(f"error: interrupted ({e}) after {len(reports)} of {len(refs)} tables", file=sys.stderr)
         errors += 1
     finally:
+        _emit_run(sinks, run_summary("check", env, run_id, refs, reports, [], errors, time.monotonic() - started))
         for sink in sinks:
             try:
                 getattr(sink, "close", lambda: None)()
@@ -241,6 +258,104 @@ def _check(args, env, catalog, engine, store, now, run_id) -> int:
                 errors += 1
     if args.json:
         print(json.dumps([r.to_json() for r in reports], indent=2))
+    return EXIT_INVARIANT if errors else EXIT_OK
+
+
+def _version() -> str:
+    try:
+        from importlib.metadata import version
+
+        return version("table-health")
+    except Exception:
+        return "unknown"
+
+
+def run_summary(command: str, env, run_id: str, refs, reports, records, errors: int, seconds: float,
+                dry_run: bool = False) -> dict:
+    """Job-level numbers for the FedLogsTableHealthRun event."""
+    by_verdict = {v.name: sum(1 for r in reports if r.verdict is v) for v in Verdict}
+    outcomes = {o: sum(1 for r in records if r.outcome == o) for o in (APPLIED, DRY_RUN, SKIPPED, REFUSED, FAILED)}
+    return {
+        "setup": env.get("SETUP", ""), "runId": run_id, "command": command, "dryRun": dry_run,
+        "tablesListed": len(refs), "tablesChecked": len(reports), "errors": errors,
+        "healthy": by_verdict["HEALTHY"], "warn": by_verdict["WARN"], "stalled": by_verdict["STALLED"],
+        "blocked": by_verdict["BLOCKED"],
+        "actionsApplied": outcomes[APPLIED], "actionsDryRun": outcomes[DRY_RUN], "actionsSkipped": outcomes[SKIPPED],
+        "actionsRefused": outcomes[REFUSED], "actionsFailed": outcomes[FAILED],
+        "filesQuarantined": sum(r.files for r in records if r.action == "quarantine" and r.outcome == APPLIED),
+        "rowsQuarantined": sum(r.rows for r in records if r.action == "quarantine" and r.outcome == APPLIED),
+        "rowsDeduped": sum(r.rows for r in records if r.action == "dedupe" and r.outcome == APPLIED),
+        "rearmed": sum(1 for r in records if r.action == "rearm" and r.outcome == APPLIED),
+        "durationSeconds": round(seconds, 1), "version": _version(),
+    }
+
+
+def _emit_run(sinks, summary: dict) -> None:
+    for sink in sinks:
+        if hasattr(sink, "emit_run"):
+            try:
+                sink.emit_run(summary)
+            except Exception as e:
+                print(f"error: run summary to {type(sink).__name__} failed: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _auto(args, env, catalog, engine, store, now, run_id) -> int:
+    from .fixes.rearm import sigterm_as_interrupt
+    from .sinks.file import FileSink
+    from .sinks.stdout import StdoutSink
+
+    if engine is None:
+        print("table-health auto needs the platform's managed compactor, and this catalog has none", file=sys.stderr)
+        return EXIT_REFUSED
+    if "." in args.target:
+        refs = [TableRef.parse(args.target)]
+    else:
+        refs = [TableRef(args.target, ident[-1]) for ident in sorted(catalog.list_tables(args.target))]
+    sinks = [StdoutSink()]
+    if store is not None:
+        sinks.append(FileSink(store))
+    nr = newrelic_sink(env)
+    if nr is not None:
+        sinks.append(nr)
+    started, errors = time.monotonic(), 0
+    reports, records = [], []
+
+    def on_report(report):
+        nonlocal errors
+        for sink in list(sinks):
+            try:
+                sink.emit(report)
+            except Exception as e:
+                print(f"error: report sink {type(sink).__name__} failed: {type(e).__name__}: {e}", file=sys.stderr)
+                sinks.remove(sink)
+                errors += 1
+
+    try:
+        with sigterm_as_interrupt():
+            reports, records, run_errors = run_auto(
+                catalog, refs, engine, store, enabled=args.enabled, apply=not args.dry_run, now=now, run_id=run_id,
+                setup=env.get("SETUP", ""), on_report=on_report)
+            errors += run_errors
+    except KeyboardInterrupt as e:
+        print(f"error: interrupted ({e})", file=sys.stderr)
+        errors += 1
+    finally:
+        by_table = {str(r.ref): r for r in reports}
+        for rec in records:
+            if nr is not None:
+                rep = by_table.get(str(rec.ref))
+                nr.emit_action(rec, setup=env.get("SETUP", ""), run_id=run_id,
+                               verdict=rep.verdict.name if rep else "", cause=rep.cause.value if rep else "")
+        if store is not None:
+            store.write_json("actions.json", [r.to_json() for r in records])
+        _emit_run(sinks, run_summary("auto", env, run_id, refs, reports, records, errors, time.monotonic() - started,
+                                     dry_run=args.dry_run))
+        for sink in sinks:
+            try:
+                getattr(sink, "close", lambda: None)()
+            except Exception as e:
+                print(f"error: report sink {type(sink).__name__} failed: {type(e).__name__}: {e}", file=sys.stderr)
+                errors += 1
     return EXIT_INVARIANT if errors else EXIT_OK
 
 

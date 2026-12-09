@@ -10,6 +10,8 @@ from urllib.request import Request, urlopen
 from ..model import TableReport
 
 EVENT_TYPE = "FedLogsTableHealth"
+ACTION_EVENT_TYPE = "FedLogsTableHealthAction"
+RUN_EVENT_TYPE = "FedLogsTableHealthRun"
 _ENDPOINTS = {
     "US": "https://insights-collector.newrelic.com/v1/accounts/{}/events",
     "EU": "https://insights-collector.eu01.nr-data.net/v1/accounts/{}/events",
@@ -42,6 +44,25 @@ def event_from_report(report: TableReport) -> dict:
     return event
 
 
+def event_from_action(record, *, setup: str, run_id: str, verdict: str = "", cause: str = "") -> dict:
+    """One fix attempt. `reason` is a refusal rule or an exception class and message, never a path or row."""
+    return {
+        "eventType": ACTION_EVENT_TYPE,
+        "setup": setup,
+        "database": record.ref.database,
+        "table": record.ref.table,
+        "runId": run_id,
+        "action": record.action,
+        "outcome": record.outcome,
+        "reason": record.reason[:250],
+        "files": record.files,
+        "rows": record.rows,
+        "durationSeconds": round(record.seconds, 1),
+        "verdictBefore": verdict,
+        "causeBefore": cause,
+    }
+
+
 def _stderr(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
@@ -56,6 +77,13 @@ class NewRelicSink:
 
     def emit(self, report: TableReport) -> None:
         self.events.append(event_from_report(report))
+
+    def emit_action(self, record, *, setup: str, run_id: str, verdict: str = "", cause: str = "") -> None:
+        self.events.append(event_from_action(record, setup=setup, run_id=run_id, verdict=verdict, cause=cause))
+
+    def emit_run(self, summary: dict) -> None:
+        """Job-level numbers: one event per run, so a missing event (the job did not run) is itself an alert."""
+        self.events.append({"eventType": RUN_EVENT_TYPE, **summary})
 
     def close(self) -> bool:
         """Post every buffered event. A failure is logged and returned, never raised: losing an event must not

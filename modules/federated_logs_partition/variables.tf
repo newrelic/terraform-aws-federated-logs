@@ -179,3 +179,42 @@ variable "table_health_schedule" {
   type        = string
   default     = "cron(17 * * * ? *)"
 }
+
+variable "table_health_auto_fix_schedule" {
+  description = <<-EOT
+    Glue cron schedule for the automatic table health job, which checks every table and then applies the fixes in
+    table_health_auto_fix_actions. null (the default) creates no automatic job: fixes stay manual. The job holds the
+    write role, so turning it on is an explicit choice per setup. Runs must not overlap (one concurrent run, 2 hour
+    timeout), so schedule it no more often than hourly.
+  EOT
+  type        = string
+  default     = null
+}
+
+variable "table_health_auto_fix_actions" {
+  description = "Fixes the automatic job may apply: dedupe, quarantine (at most 1000 files and 1% of rows per 24 hours), rearm. Rewriting type-mismatched files stays manual."
+  type        = list(string)
+  default     = ["dedupe", "quarantine", "rearm"]
+
+  validation {
+    condition     = length(var.table_health_auto_fix_actions) > 0 && alltrue([for a in var.table_health_auto_fix_actions : contains(["dedupe", "quarantine", "rearm"], a)])
+    error_message = "table_health_auto_fix_actions must be a non-empty list of dedupe, quarantine, rearm."
+  }
+}
+
+variable "table_health_newrelic_key_secret_arn" {
+  description = "ARN of a Secrets Manager secret holding a New Relic license or insert key as plain text. When set, the table health jobs post FedLogsTableHealth, FedLogsTableHealthAction and FedLogsTableHealthRun events to newrelic_account_id. null: reports go to S3 only."
+  type        = string
+  default     = null
+}
+
+variable "table_health_newrelic_region" {
+  description = "New Relic data center for the table health events: US or EU."
+  type        = string
+  default     = "US"
+
+  validation {
+    condition     = contains(["US", "EU"], var.table_health_newrelic_region)
+    error_message = "table_health_newrelic_region must be US or EU."
+  }
+}

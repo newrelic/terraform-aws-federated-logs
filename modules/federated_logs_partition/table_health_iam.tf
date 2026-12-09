@@ -67,6 +67,15 @@ locals {
     },
   ]
 
+  table_health_secret_statements = var.table_health_newrelic_key_secret_arn == null ? [] : [
+    {
+      Sid      = "NewRelicKeyRead"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = [var.table_health_newrelic_key_secret_arn]
+    },
+  ]
+
   table_health_fix_statements = [
     {
       Sid      = "TableMetadataWrite"
@@ -111,7 +120,7 @@ resource "aws_iam_role" "table_health" {
 resource "aws_iam_role_policy" "table_health" {
   name   = "table-health-read"
   role   = aws_iam_role.table_health.id
-  policy = jsonencode({ Version = "2012-10-17", Statement = local.table_health_read_statements })
+  policy = jsonencode({ Version = "2012-10-17", Statement = concat(local.table_health_read_statements, local.table_health_secret_statements) })
 }
 
 resource "aws_iam_role" "table_health_fix" {
@@ -124,6 +133,6 @@ resource "aws_iam_role_policy" "table_health_fix" {
   role = aws_iam_role.table_health_fix.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = concat(local.table_health_read_statements, local.table_health_fix_statements)
+    Statement = concat(local.table_health_read_statements, local.table_health_fix_statements, local.table_health_secret_statements)
   })
 }

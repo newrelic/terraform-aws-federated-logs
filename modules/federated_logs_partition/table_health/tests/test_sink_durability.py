@@ -56,7 +56,8 @@ def test_events_are_posted_when_the_report_write_fails(tables_root, tmp_path, mo
     monkeypatch.setattr(ReportStore, "write_bytes", broken_write)
     env = catalog_env(tables_root, NR_ACCOUNT_ID="1", NR_INSERT_KEY="k", TABLE_HEALTH_REPORT_DIR=str(tmp_path))
     code = cli.main(["check", "fed_logs_test.healthy"], env)
-    assert [e["table"] for e in posted.events] == ["healthy"]
+    assert [e["table"] for e in posted.events if e["eventType"] == "FedLogsTableHealth"] == ["healthy"]
+    assert [e["tablesChecked"] for e in posted.events if e["eventType"] == "FedLogsTableHealthRun"] == [1]
     assert code == cli.EXIT_INVARIANT and "report" in capsys.readouterr().err
 
 
@@ -77,6 +78,6 @@ def test_an_interrupt_still_flushes_the_tables_already_checked(tables_root, tmp_
     env = catalog_env(tables_root, NR_ACCOUNT_ID="1", NR_INSERT_KEY="k", TABLE_HEALTH_REPORT_DIR=str(tmp_path))
     code = cli.main(["check", "fed_logs_test"], env)
     assert code == cli.EXIT_INVARIANT
-    assert len(posted.events) == 1
+    assert len([e for e in posted.events if e["eventType"] == "FedLogsTableHealth"]) == 1
     (run_dir,) = (tmp_path / "table-health").iterdir()
     assert len(json.loads((run_dir / "report.json").read_text())) == 1

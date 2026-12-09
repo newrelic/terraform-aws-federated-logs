@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "table-health"
-version = "0.1.0"
+version = "0.2.0"
 description = "Detect and fix stalled compaction on Fed Logs Iceberg tables"
 requires-python = ">=3.9"
 # The Glue job installs exact pins through --additional-python-modules (see table_health.tf).

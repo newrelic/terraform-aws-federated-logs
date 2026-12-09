@@ -2,8 +2,10 @@
 # operator-started job for the fixes. Both run the same script and package.
 
 locals {
-  table_health_job_name     = "${local.setup_naming_prefix}-table-health"
-  table_health_fix_job_name = "${local.setup_naming_prefix}-table-health-fix"
+  table_health_job_name      = "${local.setup_naming_prefix}-table-health"
+  table_health_fix_job_name  = "${local.setup_naming_prefix}-table-health-fix"
+  table_health_auto_job_name = "${local.setup_naming_prefix}-table-health-auto"
+  table_health_auto_enabled  = var.table_health_auto_fix_schedule != null
 
   # Glue pip-installs these on every run, so both are exact: the same pair the
   # tagging job runs (see tagging.tf for why pyarrow stays at 14.0.2).
@@ -15,6 +17,13 @@ locals {
     "--extra-py-files"            = "s3://${aws_s3_bucket.newrelic_artifacts.bucket}/${aws_s3_object.table_health_package.key}"
     "--additional-python-modules" = local.table_health_python_modules
     "--job-language"              = "python"
+  }
+
+  # The key itself never appears here: the job reads it from Secrets Manager at run time.
+  table_health_newrelic_arguments = var.table_health_newrelic_key_secret_arn == null ? {} : {
+    "--NR_ACCOUNT_ID"     = tostring(var.newrelic_account_id)
+    "--NR_REGION"         = var.table_health_newrelic_region
+    "--NR_KEY_SECRET_ARN" = var.table_health_newrelic_key_secret_arn
   }
 }
 
@@ -92,7 +101,7 @@ resource "aws_glue_job" "table_health" {
     max_concurrent_runs = 1
   }
 
-  default_arguments = merge(local.table_health_default_arguments, {
+  default_arguments = merge(local.table_health_default_arguments, local.table_health_newrelic_arguments, {
     "--CLI" = "check ${var.glue_catalog_db_name}"
   })
 
@@ -119,9 +128,50 @@ resource "aws_glue_job" "table_health_fix" {
     max_concurrent_runs = 1
   }
 
-  default_arguments = local.table_health_default_arguments
+  default_arguments = merge(local.table_health_default_arguments, local.table_health_newrelic_arguments)
 
   depends_on = [aws_s3_object.table_health_script, aws_s3_object.table_health_package]
+}
+
+# Opt-in: exists only when table_health_auto_fix_schedule is set. Runs the write role on a schedule, so every fix
+# keeps its own gates (certain evidence, limits, optimizer restored on every path); see `table-health auto --help`.
+resource "aws_glue_job" "table_health_auto" {
+  count = local.table_health_auto_enabled ? 1 : 0
+
+  name     = local.table_health_auto_job_name
+  role_arn = aws_iam_role.table_health_fix.arn
+
+  command {
+    name            = "pythonshell"
+    script_location = "s3://${aws_s3_bucket.newrelic_artifacts.bucket}/${aws_s3_object.table_health_script.key}"
+    python_version  = "3.9"
+  }
+
+  max_capacity = 1
+  timeout      = 120
+  max_retries  = 0
+
+  execution_property {
+    max_concurrent_runs = 1
+  }
+
+  default_arguments = merge(local.table_health_default_arguments, local.table_health_newrelic_arguments, {
+    "--CLI" = "auto ${var.glue_catalog_db_name} --actions ${join(",", var.table_health_auto_fix_actions)}"
+  })
+
+  depends_on = [aws_s3_object.table_health_script, aws_s3_object.table_health_package]
+}
+
+resource "aws_glue_trigger" "table_health_auto" {
+  count = local.table_health_auto_enabled ? 1 : 0
+
+  name     = "${local.setup_naming_prefix}-table-health-auto-schedule"
+  type     = "SCHEDULED"
+  schedule = var.table_health_auto_fix_schedule
+
+  actions {
+    job_name = aws_glue_job.table_health_auto[0].name
+  }
 }
 
 resource "aws_glue_trigger" "table_health" {

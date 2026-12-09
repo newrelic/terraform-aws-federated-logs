@@ -62,3 +62,8 @@ output "table_health_fix_job_name" {
   description = "Name of the Glue job that runs table health fixes. Start it with --CLI set to the fix command."
   value       = aws_glue_job.table_health_fix.name
 }
+
+output "table_health_auto_job_name" {
+  description = "Name of the automatic table health Glue job, or null when table_health_auto_fix_schedule is null."
+  value       = try(aws_glue_job.table_health_auto[0].name, null)
+}
