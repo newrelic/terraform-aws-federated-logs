@@ -209,3 +209,4 @@ Leave `flink_iceberg_commit_worker_version` unset. To roll back, use the previou
 
 - [Data Processing](./examples/data_processing) — Fleet-level setup (once per PCG fleet): base IAM role, ABAC policy, and AWS Connection Entity
 - [Federated Logs Setup](./examples/federated_logs_setup) — Per-setup deployment: S3 bucket, Glue database, Iceberg tables, PCG writer role, and reader role
+- [Alerts](./examples/alerts) — Recommended New Relic alert policies and conditions for PCG, the Flink SQS queues, and the Glue table optimizers
