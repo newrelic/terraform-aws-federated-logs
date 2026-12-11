@@ -935,4 +935,21 @@ resource "newrelic_one_dashboard" "this" {
   }
 }
 
+# ══════════════════════════════════════════════════════════════════════════
+# Setup → dashboard link
+# newrelic_one_dashboard has no tags argument, so the setup GUID is attached
+# as an entity tag. The Federated Logs UI finds a setup's dashboard by
+# searching for DASHBOARD entities carrying this tag.
+# ══════════════════════════════════════════════════════════════════════════
+
+resource "newrelic_entity_tags" "dashboard_setup_link" {
+  guid = newrelic_one_dashboard.this.guid
+
+  tag {
+    # Contract with the Federated Logs UI: the setups table searches
+    # tags.federated_logs_setup_id. Renaming this breaks that lookup.
+    key    = "federated_logs_setup_id"
+    values = [var.setup_id]
+  }
+}
 
