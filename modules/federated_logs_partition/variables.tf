@@ -49,7 +49,7 @@ variable "pcg_writer_role_name" {
 variable "data_retention_enabled" {
   description = "Enable data retention feature. When true, creates Glue job to delete old data based on per-table retention_in_days."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "snapshot_tagging_enabled" {
