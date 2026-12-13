@@ -17,7 +17,7 @@ The `fleet_entity_guid` from your PCG installation links the two stages together
 ```hcl
 # Stage 1: Deploy once per PCG fleet
 module "data_processing" {
-  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git//modules/data_processing?ref=v1.0.0"
+  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git//modules/data_processing?ref=v0.20.0"
 
   data_processing_module_name = "my-app-logs"
   newrelic_org_id             = "YOUR_NR_ORG_ID"
@@ -36,7 +36,7 @@ module "data_processing" {
 
 # Stage 2: Deploy once per log setup
 module "federated_logs" {
-  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=v1.0.0"
+  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=v0.20.0"
 
   setup_name          = "my-app-logs"
   fleet_entity_guid   = "YOUR_FLEET_ENTITY_GUID"

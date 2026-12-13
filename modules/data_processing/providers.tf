@@ -7,7 +7,7 @@ terraform {
     }
     null = {
       source  = "hashicorp/null"
-      version = "~> 3.0"
+      version = ">= 3.0"
     }
     http = {
       source  = "hashicorp/http"
@@ -15,11 +15,11 @@ terraform {
     }
     newrelic = {
       source  = "newrelic/newrelic"
-      version = ">= 3.91.0"
+      version = ">= 3.102.2"
     }
     external = {
       source  = "hashicorp/external"
-      version = "~> 2.0"
+      version = ">= 2.0"
     }
   }
 }
