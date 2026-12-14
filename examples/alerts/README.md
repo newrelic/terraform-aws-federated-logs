@@ -11,13 +11,13 @@ These alerts are a starting point. The thresholds are sample values, so adjust t
 | # | Alert | Policy | Fires when | Incident shows | What to do |
 |---|-------|--------|------------|----------------|------------|
 | 1 | PCG down | critical | No PCG pod in a cluster has sent metrics for 5 minutes | Cluster | Check the PCG deployment and pods: status, events, and restarts. If the pods are running, check the license key and the network path to New Relic. |
-| 2 | Write failures | critical | PCG fails to write log batches for a partition in every 5-minute period for 10 minutes | Cluster, partition, error type | Check the error type. For `s3_write_error`, see alert 3 for the cause. |
-| 3 | S3 / IAM access errors | critical | S3 denies access, or PCG can't assume its writer role, at least once in a 5-minute period | Cluster, partition, error type | Fix the writer role's permissions or trust policy, the bucket policy, or the KMS key policy. |
+| 2 | Write failures | critical | PCG fails to write log batches in a cluster in every 5-minute period for 10 minutes | Cluster, error type | Check the error type. For `s3_write_error`, see alert 3 for the cause. |
+| 3 | S3 / IAM access errors | critical | S3 denies access, or PCG can't assume its writer role, at least once in a 5-minute period | Cluster, error type | Fix the writer role's permissions or trust policy, the bucket policy, or the KMS key policy. |
 | 4 | Sustained backpressure | critical | PCG rejects incoming data every minute for 10 minutes | Cluster, reason | For `cpu` or `memory`, raise the pod limits or the HPA maximum replicas. For `queue_depth`, add replicas and check S3 latency. |
 | 5 | High PCG latency | warning | The P99 time from receiving a log to writing it to S3 is above 30 seconds for 15 minutes | Cluster | Add replicas, then check for S3 throttling. |
 | 6 | Flow stopped | warning | PCG writes no files for a partition for 15 minutes | Cluster, partition | Check your log sources and the routing rules for the partition. |
-| 7 | Late messages | critical | The oldest message in a fleet's Flink SQS queue is older than 5 minutes, for 5 minutes | Fleet queue | Check the Flink application status, restarts, and logs. |
-| 8 | Flink SQS dead-letter queue | critical | A fleet's Flink dead-letter queue has at least one message | Fleet dead-letter queue | Check the Flink application logs for the commit error. After you fix it, move the messages from the dead-letter queue back to the main queue. |
+| 7 | Late messages | critical | Flink is behind, or a file is stuck. The oldest message in a fleet's Flink SQS queue is older than 5 minutes, for 5 minutes | Fleet queue | Check, in order: the dead-letter queue and the Flink logs for commit errors; the Flink application status and restarts; whether messages are piling up in the queue (backlog) because Flink is slow. |
+| 8 | Flink SQS dead-letter queue | critical | A fleet's Flink dead-letter queue has at least one message | Fleet dead-letter queue | Check the Flink application logs for the commit error, then act on the error type, as described under Flink queue alerts. |
 | 9 | Glue compaction failure | critical | A compaction job fails for a setup's table | Glue database (setup) | In the AWS Glue console, open the table in this database and check its optimizer run history for the error. |
 | 10 | Glue snapshot retention failure | critical | A snapshot retention job fails for a setup's table | Glue database (setup) | Same as alert 9. |
 | 11 | Glue orphan file deletion failure | critical | An orphan file deletion job fails for a setup's table | Glue database (setup) | Same as alert 9. |
@@ -44,7 +44,14 @@ These alerts watch the second stage. When PCG writes a file to S3, a message abo
 
 The metric stream sends SQS metrics in delayed batches. An idle queue or a short gap in the stream doesn't mean Flink is down, so when the data stops, alert 7 closes any open incident instead of opening a new one.
 
-If Flink fails to commit a file three times (the default `sqs_max_receive_count`), SQS moves its message to the dead-letter queue. Those logs won't become queryable unless you fix the problem and move the messages back. Alert 7 can't see these files, because they're no longer in the main queue, so alert 8 watches the dead-letter queue.
+If Flink doesn't commit a file after three receives of its message, 300 seconds apart (the defaults of `sqs_max_receive_count` and `sqs_visibility_timeout`), SQS moves the message to the dead-letter queue. Those logs won't become queryable unless you fix the problem and move the messages back. Alert 7 can't see these files, because they're no longer in the main queue, so alert 8 watches the dead-letter queue.
+
+When alert 8 fires, check the Flink application logs for the commit error, then act on the error type:
+
+- For a permission or throttling error in your AWS account, fix it, then move the messages back to the main queue.
+- For any other error, contact New Relic support and include the error and one message from the dead-letter queue. Leave the messages in the dead-letter queue until the cause is fixed.
+
+If you move messages back before the cause is fixed, they return to the dead-letter queue after about 15 minutes. If you delete a message, or it expires after the 14-day retention period, its log file stays in S3 but never becomes queryable.
 
 ### Glue optimizer alerts (9–11)
 
@@ -88,7 +95,7 @@ WHERE metricName LIKE 'aws.glue.Iceberg table %'
 FACET metricName, `aws.glue.DATABASE_NAME` SINCE 7 days ago
 ```
 
-PCG sends `otelcol_icebergexporter_append_errors`, `otelcol_icebergexporter_s3_errors`, and `pcg_backpressure_active` only when there is a problem, so it's normal not to see them yet.
+PCG sends `otelcol_icebergexporter_append_errors` and `otelcol_icebergexporter_s3_errors` only when there is a problem, so it's normal not to see them yet.
 
 ## Usage
 
@@ -137,6 +144,6 @@ The alert policies don't send notifications on their own. To get notified in Sla
 
   A partition that's missing from the results, or shows 0, isn't receiving logs.
 - Alert 7's threshold of 300 seconds is the default SQS visibility timeout of the data processing module. If you changed `sqs_visibility_timeout`, use that value.
-- An alert 8 incident stays open until the dead-letter queue is empty, that is, until you move the messages back to the main queue or delete them.
+- An alert 8 incident stays open while the dead-letter queue has messages and the metric stream keeps reporting. If the stream sends no data for 30 minutes, the incident closes even though messages remain.
 - Alerts 7–11 need the metric stream. While the stream sends no data, these alerts can't fire.
 - Alerts 9–11 tell you when a Glue job fails, not when it stops running. You can create your own alert for that, matched to how often you expect the job to run.

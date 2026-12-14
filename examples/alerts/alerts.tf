@@ -76,7 +76,7 @@ resource "newrelic_nrql_alert_condition" "write_failures" {
   name               = "federated-logs-pcg-write-failures"
   type               = "static"
   enabled            = true
-  description        = "PCG failed to write log batches for this partition in every 5-minute period for 10 minutes. Check error_type; for s3_write_error see the S3/IAM alert."
+  description        = "PCG failed to write log batches in this cluster in every 5-minute period for 10 minutes. Check error_type; for s3_write_error see the S3/IAM alert."
   aggregation_window = 300
   aggregation_method = "event_timer"
   aggregation_timer  = 120
@@ -86,7 +86,7 @@ resource "newrelic_nrql_alert_condition" "write_failures" {
   close_violations_on_expiration = true
 
   nrql {
-    query = "SELECT sum(otelcol_icebergexporter_append_errors) FROM Metric WHERE metricName = 'otelcol_icebergexporter_append_errors' AND service.name = 'pipeline-control-gateway' ${local.cluster_filter} FACET clusterName, exporter, error_type"
+    query = "SELECT sum(otelcol_icebergexporter_append_errors) FROM Metric WHERE metricName = 'otelcol_icebergexporter_append_errors' AND service.name = 'pipeline-control-gateway' ${local.cluster_filter} FACET clusterName, error_type"
   }
 
   critical {
@@ -114,7 +114,7 @@ resource "newrelic_nrql_alert_condition" "s3_iam_errors" {
   close_violations_on_expiration = true
 
   nrql {
-    query = "SELECT sum(otelcol_icebergexporter_s3_errors) FROM Metric WHERE metricName = 'otelcol_icebergexporter_s3_errors' AND service.name = 'pipeline-control-gateway' AND error_type IN ('s3_permission', 'iam_assume_role_failure') ${local.cluster_filter} FACET clusterName, exporter, error_type"
+    query = "SELECT sum(otelcol_icebergexporter_s3_errors) FROM Metric WHERE metricName = 'otelcol_icebergexporter_s3_errors' AND service.name = 'pipeline-control-gateway' AND error_type IN ('s3_permission', 'iam_assume_role_failure') ${local.cluster_filter} FACET clusterName, error_type"
   }
 
   critical {
@@ -125,8 +125,8 @@ resource "newrelic_nrql_alert_condition" "s3_iam_errors" {
   }
 }
 
-# 4. Sustained backpressure. PCG sends this metric only while it rejects data,
-#    so the incident closes when the metric stops arriving.
+# 4. Sustained backpressure. PCG sends this metric every minute, with a value of 0
+#    when it rejects nothing, so the incident closes when the value returns to 0.
 resource "newrelic_nrql_alert_condition" "backpressure" {
   account_id         = local.nr_account_id
   policy_id          = newrelic_alert_policy.federated_logs_critical.id
@@ -222,7 +222,7 @@ resource "newrelic_nrql_alert_condition" "late_messages" {
   name               = "federated-logs-late-messages"
   type               = "static"
   enabled            = true
-  description        = "The oldest message in this fleet's Flink SQS queue is older than 5 minutes: new logs are in S3 but not yet queryable. Check the Flink application status, restarts and logs."
+  description        = "The oldest message in this fleet's Flink SQS queue is older than 5 minutes: new logs are in S3 but not yet queryable. Check the dead-letter queue and Flink logs for commit errors, then the Flink application status and restarts, then whether messages are piling up in the queue."
   aggregation_window = 60
   aggregation_method = "event_timer"
   aggregation_timer  = 180
@@ -243,7 +243,7 @@ resource "newrelic_nrql_alert_condition" "late_messages" {
   }
 }
 
-# 8. Flink dead-letter queue. Each message is a log file that failed to commit three times.
+# 8. Flink dead-letter queue. Each message is a log file that Flink didn't commit after three receives.
 resource "newrelic_nrql_alert_condition" "dlq_messages" {
   account_id         = local.nr_account_id
   policy_id          = newrelic_alert_policy.federated_logs_critical.id
