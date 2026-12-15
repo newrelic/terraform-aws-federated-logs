@@ -128,22 +128,7 @@ for REGION in $REGIONS; do
     --output text 2>/dev/null | tr '\t' '\n')
   report_count "EventBridge rule(s)" "$count"
 
-  # 3. CloudWatch metric alarms. One per partition table × 3 optimizer types.
-  echo "  Deleting CloudWatch alarms..."
-  alarm_names=$(aws cloudwatch describe-alarms --region "$REGION" \
-    --query "MetricAlarms[?starts_with(AlarmName, '${NEWRELIC_FED_LOGS_NAME_PREFIX_UNDERSCORE}') && contains(AlarmName, '${INTEGRATION_TEST_MARKER}')].AlarmName" \
-    --output text 2>/dev/null | tr '\t' ' ')
-  count=0
-  if [ -n "$alarm_names" ]; then
-    for a in $alarm_names; do
-      count=$((count + 1))
-      echo "    Deleting alarm: $a"
-    done
-    aws_cmd "delete CloudWatch alarms" aws cloudwatch delete-alarms --region "$REGION" --alarm-names $alarm_names
-  fi
-  report_count "CloudWatch alarm(s)" "$count"
-
-  # 4. Glue triggers (data-retention scheduler). Trigger references the job, so
+  # 3. Glue triggers (data-retention scheduler). Trigger references the job, so
   #    delete the trigger first to allow the job to drop cleanly.
   echo "  Deleting Glue triggers..."
   count=0
@@ -158,7 +143,7 @@ for REGION in $REGIONS; do
     --output text 2>/dev/null | tr '\t' '\n')
   report_count "Glue trigger(s)" "$count"
 
-  # 5. Glue jobs (data-retention Spark ETL).
+  # 4. Glue jobs (data-retention Spark ETL).
   echo "  Deleting Glue jobs..."
   count=0
   while read -r job; do
@@ -172,7 +157,7 @@ for REGION in $REGIONS; do
     --output text 2>/dev/null | tr '\t' '\n')
   report_count "Glue job(s)" "$count"
 
-  # 6. SQS queues.
+  # 5. SQS queues.
   echo "  Deleting SQS queues..."
   count=0
   while read -r url; do
@@ -190,7 +175,7 @@ for REGION in $REGIONS; do
     --query 'QueueUrls[]' --output text 2>/dev/null | tr '\t' '\n')
   report_count "SQS queue(s)" "$count"
 
-  # 7. CloudWatch log groups. Two known prefixes: Flink app + Glue retention job.
+  # 6. CloudWatch log groups. Two known prefixes: Flink app + Glue retention job.
   echo "  Deleting CloudWatch log groups..."
   count=0
   for lg_prefix in "/aws/kinesis-analytics/${NEWRELIC_FED_LOGS_NAME_PREFIX}" "/aws-glue/jobs/${NEWRELIC_FED_LOGS_NAME_PREFIX_UNDERSCORE}"; do
@@ -209,7 +194,7 @@ for REGION in $REGIONS; do
   done
   report_count "CloudWatch log group(s)" "$count"
 
-  # 8. Glue catalog databases.
+  # 7. Glue catalog databases.
   echo "  Deleting Glue databases..."
   count=0
   while read -r db; do
@@ -241,7 +226,7 @@ done
 echo ""
 echo "==> Global resources"
 
-# 9. S3 buckets. `s3 rb --force` empties versioned + unversioned objects then
+# 8. S3 buckets. `s3 rb --force` empties versioned + unversioned objects then
 #    drops the bucket; this also covers aws_s3_object children (Flink JAR,
 #    partition folder markers, retention scripts).
 echo "  Deleting S3 buckets..."
@@ -260,7 +245,7 @@ done < <(aws s3api list-buckets \
   --output text 2>/dev/null | tr '\t' '\n')
 report_count "S3 bucket(s)" "$count"
 
-# 10. IAM roles. Detach managed policies + delete inline policies before delete.
+# 9. IAM roles. Detach managed policies + delete inline policies before delete.
 echo "  Deleting IAM roles..."
 count=0
 while read -r role; do
@@ -282,7 +267,7 @@ done < <(aws iam list-roles \
   --output text 2>/dev/null | tr '\t' '\n')
 report_count "IAM role(s)" "$count"
 
-# 11. IAM customer-managed policies.
+# 10. IAM customer-managed policies.
 echo "  Deleting IAM policies..."
 count=0
 while read -r policy_arn; do

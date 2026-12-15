@@ -75,7 +75,7 @@ variable "newrelic_region" {
 variable "data_retention_enabled" {
   description = "Enable data retention feature. When true, creates Glue job to delete old data based on per-table retention_in_days."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "snapshot_tagging_enabled" {
@@ -178,7 +178,7 @@ variable "partition_tables" {
 variable "enable_dashboard" {
   description = "When true, creates a New Relic dashboard with metrics for all federated-logs AWS resources."
   type        = bool
-  default     = false
+  default     = true
 }
 
 
