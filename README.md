@@ -14,10 +14,12 @@ The `fleet_entity_guid` from your PCG installation links the two stages together
 
 ## Usage
 
+Replace `<RELEASE_TAG>` with a tag from the [releases page](https://github.com/newrelic/terraform-aws-federated-logs/releases), for example the [latest release](https://github.com/newrelic/terraform-aws-federated-logs/releases/latest). Use the same tag for both stages.
+
 ```hcl
 # Stage 1: Deploy once per PCG fleet
 module "data_processing" {
-  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git//modules/data_processing?ref=v1.0.0"
+  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git//modules/data_processing?ref=<RELEASE_TAG>"
 
   data_processing_module_name = "my-app-logs"
   newrelic_org_id             = "YOUR_NR_ORG_ID"
@@ -36,7 +38,7 @@ module "data_processing" {
 
 # Stage 2: Deploy once per log setup
 module "federated_logs" {
-  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=v1.0.0"
+  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=<RELEASE_TAG>"
 
   setup_name          = "my-app-logs"
   fleet_entity_guid   = "YOUR_FLEET_ENTITY_GUID"
@@ -184,6 +186,7 @@ Leave `flink_iceberg_commit_worker_version` unset. To roll back, use the previou
 | `region` | AWS region where resources will be created. If not set, uses the provider's configured region                                                                                                  | `string` | no |
 | `data_retention_enabled` | Enable data retention feature (creates Glue job to delete old data based on per-table retention_in_days)                                                                                       | `bool` | no (default: `true`) |
 | `snapshot_tagging_enabled` | Enable snapshot tagging (creates Glue job that tags each table's current Iceberg snapshot daily at 01:00 UTC, kept for per-table snapshot_tagging.retain_days)                                 | `bool` | no (default: `true`) |
+| `enable_dashboard` | Create a New Relic dashboard with metrics for all federated-logs AWS resources                                                                                                                 | `bool` | no (default: `true`) |
 | `default_table_setting` | Settings for the primary federated log table (retention, table parameters, optimizer config)                                                                                                   | `object` | no |
 | `partition_tables` | Map of additional partition tables, each can override retention, table parameters, optimizer config, routing expression, and description                                                       | `map(object)` | no |
 | `setup_description` | Optional description for the newrelic_federated_logs_setup resource                                                                                                                            | `string` | no |

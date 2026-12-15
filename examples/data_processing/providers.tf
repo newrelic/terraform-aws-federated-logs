@@ -3,7 +3,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = ">= 6.36.0"
+      version = "~> 6.36"
     }
     null = {
       source  = "hashicorp/null"
@@ -11,13 +11,13 @@ terraform {
     }
     newrelic = {
       source  = "newrelic/newrelic"
-      version = ">= 3.102.2"
+      version = ">= 3.102.2, < 4.0.0"
     }
   }
 }
 
 provider "aws" {
-  region = "us-east-2"
+  region = "us-west-2" # Supported: us-west-2, ap-south-1
 }
 
 provider "newrelic" {

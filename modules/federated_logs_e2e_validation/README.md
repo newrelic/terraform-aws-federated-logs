@@ -36,7 +36,7 @@ Wired under the root module behind an opt-in flag so existing deploys are unaffe
 
 ```hcl
 module "federated_logs" {
-  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=v1.x.x"
+  source = "git::https://github.com/newrelic/terraform-aws-federated-logs.git?ref=<RELEASE_TAG>"
 
   setup_name = "my-app-logs"
   clusters   = { ... }
