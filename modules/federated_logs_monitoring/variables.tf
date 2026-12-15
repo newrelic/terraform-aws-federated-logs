@@ -43,3 +43,8 @@ variable "fleet_entity_guid" {
   description = "Entity GUID of the PCG fleet."
   type        = string
 }
+
+variable "setup_id" {
+  description = "Entity GUID of the Federated Logs setup this dashboard monitors. Tagged onto the dashboard so the Federated Logs UI can find it from the setup list."
+  type        = string
+}

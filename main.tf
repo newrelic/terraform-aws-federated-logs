@@ -50,6 +50,7 @@ module "monitoring" {
   count  = var.enable_dashboard ? 1 : 0
   source = "./modules/federated_logs_monitoring"
 
+  setup_id             = module.role.setup_id
   newrelic_account_id  = var.newrelic_account_id
   setup_name           = var.setup_name
   s3_bucket_name       = module.setup.s3_bucket_name

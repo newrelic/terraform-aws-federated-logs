@@ -27,6 +27,7 @@ terraform test
 terraform test -filter=tests/setup_resource.tftest.hcl
 terraform test -filter=tests/role.tftest.hcl
 terraform test -filter=tests/partition.tftest.hcl
+terraform test -filter=tests/monitoring.tftest.hcl
 ```
 
 ---
@@ -38,6 +39,7 @@ tests/
 ├── setup_resource.tftest.hcl  # Tests for federated_logs_setup_resource
 ├── role.tftest.hcl            # Tests for federated_logs_role
 ├── partition.tftest.hcl       # Tests for federated_logs_partition
+├── monitoring.tftest.hcl      # Tests for federated_logs_monitoring
 └── README.md
 ```
 

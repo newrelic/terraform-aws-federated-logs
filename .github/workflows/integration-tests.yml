@@ -56,6 +56,10 @@ jobs:
         run: terraform test -filter=tests/partition.tftest.hcl
         continue-on-error: false
 
+      - name: Run Monitoring Tests
+        run: terraform test -filter=tests/monitoring.tftest.hcl
+        continue-on-error: false
+
       - name: Run E2E Integration Tests (Go)
         working-directory: tests/integration
         env:
