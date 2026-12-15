@@ -119,14 +119,6 @@ locals {
     k => v.retention_in_days
   }
 
-  # Glue Iceberg optimizer failure metrics (CloudWatch namespace "Glue").
-  # Key = optimizer type (used in alarm naming); value = exact CloudWatch metric name.
-  optimizer_failure_metrics = {
-    compaction      = "Iceberg table compaction failure"
-    retention       = "Iceberg table retention failure"
-    orphan_deletion = "Iceberg table orphan_file_deletion failure"
-  }
-
   # Snapshot tagging configuration - enabled when snapshot_tagging_enabled is true at setup level
   is_snapshot_tagging_enabled = var.snapshot_tagging_enabled
 
