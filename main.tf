@@ -1,3 +1,12 @@
+data "aws_caller_identity" "current" {}
+
+locals {
+  # Read here rather than inside the partition module: a module called with
+  # depends_on cannot read its own data sources at plan time, which leaves
+  # catalog_id unknown and forces every optimizer to be replaced.
+  catalog_id = coalesce(var.catalog_id, data.aws_caller_identity.current.account_id)
+}
+
 module "setup" {
   source                    = "./modules/federated_logs_setup_resource"
   setup_name                = var.setup_name
@@ -31,6 +40,7 @@ module "notifications" {
 
 module "partition" {
   source                 = "./modules/federated_logs_partition"
+  catalog_id             = local.catalog_id
   setup_name             = var.setup_name
   setup_id               = module.role.setup_id
   s3_bucket_name         = module.setup.s3_bucket_name

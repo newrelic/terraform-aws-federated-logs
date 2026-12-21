@@ -4,7 +4,7 @@
 # depends on neither retention nor tagging.
 resource "aws_s3_bucket" "newrelic_artifacts" {
   bucket        = "newrelic-fed-logs-${var.setup_name}-artifacts"
-  region        = data.aws_region.current.region
+  region        = var.region
   force_destroy = true
 }
 

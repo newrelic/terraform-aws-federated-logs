@@ -24,6 +24,7 @@ mock_provider "aws" {}
 # Shared by every run: the PCG writer role the schema-registry grant attaches to.
 variables {
   pcg_writer_role_name = "newrelic-fed-logs-inttest-partition-pcg-writer"
+  catalog_id           = "123456789012"
 }
 
 # =============================================================================

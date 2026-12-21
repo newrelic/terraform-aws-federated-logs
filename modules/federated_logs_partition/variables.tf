@@ -173,3 +173,8 @@ variable "newrelic_account_id" {
   description = "New Relic account ID."
   type        = number
 }
+
+variable "catalog_id" {
+  description = "AWS account ID that owns the Glue Data Catalog. Passed in so it is known at plan time; looking it up inside this module makes every optimizer plan for replacement whenever the module is deferred."
+  type        = string
+}
