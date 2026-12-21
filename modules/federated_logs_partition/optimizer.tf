@@ -99,7 +99,7 @@ resource "null_resource" "compaction_configuration" {
         --table-name ${each.key} \
         --table-optimizer-configuration "$CONFIG" \
         --type compaction \
-        --region ${var.region}
+        --region ${local.region}
       echo "Compaction configured for ${each.key}."
     EOT
   }

@@ -575,3 +575,38 @@ run "test_snapshot_retention_rejects_non_integer_max_age" {
 
   expect_failures = [var.partition_tables]
 }
+
+# Regression guard for NR-654382. catalog_id must come from the variable, not from a
+# data source inside this module: a deferred module cannot read its own data sources at
+# plan time, which leaves catalog_id unknown and forces every optimizer to be replaced.
+# Reverting to data.aws_caller_identity fails this, because the mocked provider returns
+# a different account ID than the one passed in.
+run "test_optimizers_take_catalog_id_from_the_variable" {
+  command = plan
+
+  variables {
+    setup_name            = "inttest-partition"
+    s3_bucket_name        = "test-bucket"
+    glue_catalog_db_name  = "test_db"
+    glue_service_role_arn = "arn:aws:iam::123456789012:role/test-role"
+    setup_id              = "mock-setup-id"
+    newrelic_account_id   = 12345678
+    catalog_id            = "210987654321"
+    partition_tables = {
+      "Log_catalog_id" = {}
+    }
+  }
+
+  module {
+    source = "./modules/federated_logs_partition"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_glue_catalog_table_optimizer.compaction["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
+      aws_glue_catalog_table_optimizer.retention["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
+      aws_glue_catalog_table_optimizer.orphan_deletion["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
+    ])
+    error_message = "all three optimizers must take catalog_id from var.catalog_id, not from a data source inside the module"
+  }
+}

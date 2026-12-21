@@ -1,3 +1,12 @@
+# No region argument: this reads the provider's configured region, so it stays a
+# concrete value for the local-exec command below even when var.region is null.
+# The optimizer resources use var.region directly — see optimizer.tf.
+data "aws_region" "current" {}
+
+locals {
+  region = coalesce(var.region, data.aws_region.current.region)
+}
+
 resource "aws_s3_object" "folder" {
   for_each = local.all_tables
   bucket   = var.s3_bucket_name
