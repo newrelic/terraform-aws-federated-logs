@@ -5,6 +5,7 @@ data "aws_region" "current" {}
 
 locals {
   region = coalesce(var.region, data.aws_region.current.region)
+  account_id = split(":", var.glue_service_role_arn)[4]
 }
 
 resource "aws_s3_object" "folder" {

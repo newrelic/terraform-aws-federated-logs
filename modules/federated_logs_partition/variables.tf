@@ -174,7 +174,3 @@ variable "newrelic_account_id" {
   type        = number
 }
 
-variable "account_id" {
-  description = "AWS account ID that owns the Glue Data Catalog, used as catalog_id on the optimizers. Passed in from the root: looking it up inside this module leaves catalog_id unknown at plan time whenever the module is deferred, which forces every optimizer to be replaced."
-  type        = string
-}

@@ -1,5 +1,3 @@
-data "aws_caller_identity" "current" {}
-
 module "setup" {
   source                    = "./modules/federated_logs_setup_resource"
   setup_name                = var.setup_name
@@ -33,7 +31,6 @@ module "notifications" {
 
 module "partition" {
   source                 = "./modules/federated_logs_partition"
-  account_id             = data.aws_caller_identity.current.account_id
   setup_name             = var.setup_name
   setup_id               = module.role.setup_id
   s3_bucket_name         = module.setup.s3_bucket_name

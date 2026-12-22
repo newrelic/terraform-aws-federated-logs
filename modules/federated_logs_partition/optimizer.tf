@@ -1,6 +1,6 @@
 resource "aws_glue_catalog_table_optimizer" "compaction" {
   for_each      = local.all_tables
-  catalog_id    = var.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "compaction"
@@ -14,7 +14,7 @@ resource "aws_glue_catalog_table_optimizer" "compaction" {
 
 resource "aws_glue_catalog_table_optimizer" "retention" {
   for_each      = local.all_tables
-  catalog_id    = var.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "retention"
@@ -38,7 +38,7 @@ resource "aws_glue_catalog_table_optimizer" "retention" {
 
 resource "aws_glue_catalog_table_optimizer" "orphan_deletion" {
   for_each      = local.all_tables
-  catalog_id    = var.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "orphan_file_deletion"
@@ -94,7 +94,7 @@ resource "null_resource" "compaction_configuration" {
       set -e
       echo "Configuring compaction for table ${each.key} (strategy: ${each.value.optimizer_configuration.compaction.strategy})..."
       aws glue update-table-optimizer \
-        --catalog-id ${var.account_id} \
+        --catalog-id ${local.account_id} \
         --database-name ${var.glue_catalog_db_name} \
         --table-name ${each.key} \
         --table-optimizer-configuration "$CONFIG" \

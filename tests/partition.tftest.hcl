@@ -24,7 +24,6 @@ mock_provider "aws" {}
 # Shared by every run: the PCG writer role the schema-registry grant attaches to.
 variables {
   pcg_writer_role_name = "newrelic-fed-logs-inttest-partition-pcg-writer"
-  account_id           = "123456789012"
 }
 
 # =============================================================================
@@ -576,22 +575,21 @@ run "test_snapshot_retention_rejects_non_integer_max_age" {
   expect_failures = [var.partition_tables]
 }
 
-# Regression guard for NR-654382. catalog_id must come from the variable, not from a
-# data source inside this module: a deferred module cannot read its own data sources at
-# plan time, which leaves catalog_id unknown and forces every optimizer to be replaced.
-# Reverting to data.aws_caller_identity fails this, because the mocked provider returns
-# a different account ID than the one passed in.
-run "test_optimizers_take_catalog_id_from_the_variable" {
+# Regression guard for NR-654382. catalog_id must come from the Glue role ARN, not from
+# a data source inside this module: a module called with depends_on cannot read its data
+# sources at plan time, which leaves catalog_id unknown and forces every optimizer to be
+# replaced. Reverting to data.aws_caller_identity fails this test, because the mocked
+# provider returns a different account ID than the one in the role ARN.
+run "test_optimizers_take_catalog_id_from_the_role_arn" {
   command = plan
 
   variables {
     setup_name            = "inttest-partition"
     s3_bucket_name        = "test-bucket"
     glue_catalog_db_name  = "test_db"
-    glue_service_role_arn = "arn:aws:iam::123456789012:role/test-role"
+    glue_service_role_arn = "arn:aws:iam::210987654321:role/test-role"
     setup_id              = "mock-setup-id"
     newrelic_account_id   = 12345678
-    account_id            = "210987654321"
     partition_tables = {
       "Log_catalog_id" = {}
     }
@@ -607,6 +605,6 @@ run "test_optimizers_take_catalog_id_from_the_variable" {
       aws_glue_catalog_table_optimizer.retention["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
       aws_glue_catalog_table_optimizer.orphan_deletion["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
     ])
-    error_message = "all three optimizers must take catalog_id from var.account_id, not from a data source inside the module"
+    error_message = "all three optimizers must take catalog_id from the Glue role ARN, not from a data source inside the module"
   }
 }
