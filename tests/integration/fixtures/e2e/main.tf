@@ -40,7 +40,7 @@ module "role" {
 
 module "partition" {
   source                = "../../../../modules/federated_logs_partition"
-  catalog_id            = data.aws_caller_identity.current.account_id
+  account_id            = data.aws_caller_identity.current.account_id
   setup_name            = var.setup_name
   s3_bucket_name        = module.setup.s3_bucket_name
   glue_catalog_db_name  = module.setup.glue_catalog_db_name

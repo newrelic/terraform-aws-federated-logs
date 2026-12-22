@@ -24,7 +24,7 @@ mock_provider "aws" {}
 # Shared by every run: the PCG writer role the schema-registry grant attaches to.
 variables {
   pcg_writer_role_name = "newrelic-fed-logs-inttest-partition-pcg-writer"
-  catalog_id           = "123456789012"
+  account_id           = "123456789012"
 }
 
 # =============================================================================
@@ -591,7 +591,7 @@ run "test_optimizers_take_catalog_id_from_the_variable" {
     glue_service_role_arn = "arn:aws:iam::123456789012:role/test-role"
     setup_id              = "mock-setup-id"
     newrelic_account_id   = 12345678
-    catalog_id            = "210987654321"
+    account_id            = "210987654321"
     partition_tables = {
       "Log_catalog_id" = {}
     }
@@ -607,6 +607,6 @@ run "test_optimizers_take_catalog_id_from_the_variable" {
       aws_glue_catalog_table_optimizer.retention["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
       aws_glue_catalog_table_optimizer.orphan_deletion["newrelic_fed_logs_inttest_partition_log_catalog_id"].catalog_id == "210987654321",
     ])
-    error_message = "all three optimizers must take catalog_id from var.catalog_id, not from a data source inside the module"
+    error_message = "all three optimizers must take catalog_id from var.account_id, not from a data source inside the module"
   }
 }

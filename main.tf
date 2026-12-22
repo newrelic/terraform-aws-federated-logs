@@ -33,7 +33,7 @@ module "notifications" {
 
 module "partition" {
   source                 = "./modules/federated_logs_partition"
-  catalog_id             = data.aws_caller_identity.current.account_id
+  account_id             = data.aws_caller_identity.current.account_id
   setup_name             = var.setup_name
   setup_id               = module.role.setup_id
   s3_bucket_name         = module.setup.s3_bucket_name
