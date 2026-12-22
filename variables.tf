@@ -221,10 +221,3 @@ variable "force_destroy_data_bucket" {
   type        = bool
   default     = false
 }
-
-
-variable "catalog_id" {
-  description = "AWS account ID that owns the Glue Data Catalog. Leave unset to look it up. Set it when this module is called with depends_on, so the value is known at plan time and the Glue optimizers are not planned for replacement."
-  type        = string
-  default     = null
-}
