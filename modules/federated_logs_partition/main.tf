@@ -5,6 +5,11 @@ data "aws_region" "current" {}
 
 locals {
   region = coalesce(var.region, data.aws_region.current.region)
+
+  # Taken from the Glue role ARN, not from data.aws_caller_identity: a module called
+  # with depends_on cannot read its data sources at plan time, which leaves catalog_id
+  # unknown and forces every optimizer to be replaced. The ARN comes from a managed
+  # resource, which depends_on does not defer.
   account_id = split(":", var.glue_service_role_arn)[4]
 }
 
