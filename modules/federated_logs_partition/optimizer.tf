@@ -1,12 +1,10 @@
-data "aws_caller_identity" "current" {}
-
 resource "aws_glue_catalog_table_optimizer" "compaction" {
   for_each      = local.all_tables
-  catalog_id    = data.aws_caller_identity.current.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "compaction"
-  region        = data.aws_region.current.region
+  region        = var.region
 
   configuration {
     role_arn = var.glue_service_role_arn
@@ -16,11 +14,11 @@ resource "aws_glue_catalog_table_optimizer" "compaction" {
 
 resource "aws_glue_catalog_table_optimizer" "retention" {
   for_each      = local.all_tables
-  catalog_id    = data.aws_caller_identity.current.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "retention"
-  region        = data.aws_region.current.region
+  region        = var.region
 
   configuration {
     role_arn = var.glue_service_role_arn
@@ -40,11 +38,11 @@ resource "aws_glue_catalog_table_optimizer" "retention" {
 
 resource "aws_glue_catalog_table_optimizer" "orphan_deletion" {
   for_each      = local.all_tables
-  catalog_id    = data.aws_caller_identity.current.account_id
+  catalog_id    = local.account_id
   database_name = var.glue_catalog_db_name
   table_name    = aws_glue_catalog_table.iceberg_table[each.key].name
   type          = "orphan_file_deletion"
-  region        = data.aws_region.current.region
+  region        = var.region
 
   configuration {
     role_arn = var.glue_service_role_arn
@@ -73,6 +71,13 @@ resource "null_resource" "compaction_configuration" {
     role_arn              = var.glue_service_role_arn
   }
 
+  # Re-run when the optimizer itself is replaced. The triggers above only cover a
+  # settings change, so without this a replaced optimizer keeps AWS defaults
+  # instead of the configured compaction strategy.
+  lifecycle {
+    replace_triggered_by = [aws_glue_catalog_table_optimizer.compaction[each.key]]
+  }
+
   depends_on = [aws_glue_catalog_table_optimizer.compaction]
 
   provisioner "local-exec" {
@@ -89,12 +94,12 @@ resource "null_resource" "compaction_configuration" {
       set -e
       echo "Configuring compaction for table ${each.key} (strategy: ${each.value.optimizer_configuration.compaction.strategy})..."
       aws glue update-table-optimizer \
-        --catalog-id ${data.aws_caller_identity.current.account_id} \
+        --catalog-id ${local.account_id} \
         --database-name ${var.glue_catalog_db_name} \
         --table-name ${each.key} \
         --table-optimizer-configuration "$CONFIG" \
         --type compaction \
-        --region ${data.aws_region.current.region}
+        --region ${local.region}
       echo "Compaction configured for ${each.key}."
     EOT
   }

@@ -1,12 +1,23 @@
-data "aws_region" "current" {
-  region = var.region
+# No region argument: this reads the provider's configured region, so it stays a
+# concrete value for the local-exec command below even when var.region is null.
+# The optimizer resources use var.region directly — see optimizer.tf.
+data "aws_region" "current" {}
+
+locals {
+  region = coalesce(var.region, data.aws_region.current.region)
+
+  # Taken from the Glue role ARN, not from data.aws_caller_identity: a module called
+  # with depends_on cannot read its data sources at plan time, which leaves catalog_id
+  # unknown and forces every optimizer to be replaced. The ARN comes from a managed
+  # resource, which depends_on does not defer.
+  account_id = split(":", var.glue_service_role_arn)[4]
 }
 
 resource "aws_s3_object" "folder" {
   for_each = local.all_tables
   bucket   = var.s3_bucket_name
   key      = "${var.glue_catalog_db_name}/${each.key}/"
-  region   = data.aws_region.current.region
+  region   = var.region
 
   lifecycle {
     prevent_destroy = true
@@ -18,7 +29,7 @@ resource "aws_glue_catalog_table" "iceberg_table" {
 
   name          = each.key
   database_name = var.glue_catalog_db_name
-  region        = data.aws_region.current.region
+  region        = var.region
   table_type    = "EXTERNAL_TABLE"
 
   lifecycle {
