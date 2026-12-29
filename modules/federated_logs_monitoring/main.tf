@@ -261,7 +261,7 @@ resource "newrelic_one_dashboard" "this" {
   }
 
   # ══════════════════════════════════════════════════════════════════════════
-  # Page 2 — Event Pipeline (SQS + Flink)
+  # Page 2 — PCG Metrics (includes the Write-Ahead Log section)
   # ══════════════════════════════════════════════════════════════════════════
   page {
     name = "PCG Metrics"
@@ -507,10 +507,226 @@ resource "newrelic_one_dashboard" "this" {
         query      = "SELECT sum(otelcol_icebergexporter_batches_flushed_by_reason) FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET flush_reason SINCE 6 hours ago"
       }
     }
+
+    # ══ Write-Ahead Log (WAL) ═════════════════════════════════════════════
+    # Empty on fleets without fedLogsWal.enabled.
+
+    widget_markdown {
+      title  = ""
+      row    = 28
+      column = 1
+      width  = 12
+      height = 1
+      text   = "## Write-Ahead Log (WAL)"
+    }
+
+    # ── WAL Section 1: Health Snapshot ──
+
+    widget_stacked_bar {
+      title  = "WAL Degraded (1 = on in-memory buffer)"
+      row    = 29
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_degraded) AS 'Degraded' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_billboard {
+      title  = "Quarantined Segments"
+      row    = 32
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_quarantined_segments) AS 'Quarantined' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago"
+      }
+    }
+
+    widget_billboard {
+      title  = "Undrained Segments at Shutdown (data lost)"
+      row    = 32
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_shutdown_undrained_segments) AS 'Undrained' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 24 hours ago"
+      }
+    }
+
+    # ── WAL Section 2: Disk and Backlog ──
+
+    widget_line {
+      title  = "WAL Disk Usage (%)"
+      row    = 35
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_disk_usage_ratio) * 100 AS 'Disk %' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+
+      threshold {
+        name     = "Filling"
+        from     = 75
+        to       = 85
+        severity = "warning"
+      }
+
+      threshold {
+        name     = "Watermark reached"
+        from     = 85
+        to       = 100
+        severity = "critical"
+      }
+    }
+
+    widget_line {
+      title  = "Pending Segments"
+      row    = 35
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_pending_segments) AS 'Pending' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_line {
+      title  = "Oldest Pending Segment Age (s)"
+      row    = 38
+      column = 1
+      width  = 4
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_oldest_pending_segment_age_seconds) AS 'Oldest (s)' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_stacked_bar {
+      title  = "Ingest Refused at Disk Watermark (retryable 503)"
+      row    = 38
+      column = 5
+      width  = 4
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT sum(otelcol_icebergexporter_append_errors) AS 'Refused (disk watermark)' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} AND error_type = 'wal_disk_watermark' FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_stacked_bar {
+      title  = "WAL Append Errors by Type"
+      row    = 38
+      column = 9
+      width  = 4
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT sum(otelcol_icebergexporter_append_errors) FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} AND error_type LIKE 'wal_%' FACET error_type SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    # ── WAL Section 3: Upload Throughput and Latency ──
+
+    widget_line {
+      title  = "WAL Upload Throughput (bytes/s)"
+      row    = 41
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT rate(sum(otelcol_icebergexporter_wal_upload_bytes), 1 second) AS 'Upload bytes/s' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_line {
+      title  = "WAL Segments Uploaded (per min)"
+      row    = 41
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT rate(sum(otelcol_icebergexporter_wal_segments_uploaded), 1 minute) AS 'Segments/min' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_line {
+      title  = "WAL Upload Duration — P50 / P95 / P99 (ms)"
+      row    = 44
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT percentile(otelcol_icebergexporter_wal_upload_duration_ms, 50) AS 'P50', percentile(otelcol_icebergexporter_wal_upload_duration_ms, 95) AS 'P95', percentile(otelcol_icebergexporter_wal_upload_duration_ms, 99) AS 'P99' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_line {
+      title  = "WAL Append Duration — P95 (ms)"
+      row    = 44
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT percentile(otelcol_icebergexporter_wal_append_duration_ms, 95) AS 'P95 append (ms)' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 1 hour ago TIMESERIES AUTO"
+      }
+    }
+
+    # ── WAL Section 4: Storage Integrity and Shutdown ──
+
+    widget_stacked_bar {
+      title  = "WAL Storage-Integrity Errors"
+      row    = 47
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT sum(otelcol_icebergexporter_wal_fsync_errors) AS 'fsync', sum(otelcol_icebergexporter_wal_dir_sync_errors) AS 'dir sync', sum(otelcol_icebergexporter_wal_state_write_errors) AS 'state write', sum(otelcol_icebergexporter_wal_seal_errors) AS 'seal' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} SINCE 6 hours ago TIMESERIES AUTO"
+      }
+    }
+
+    widget_line {
+      title  = "Shutdown Drain Duration (ms)"
+      row    = 47
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = var.newrelic_account_id
+        query      = "SELECT max(otelcol_icebergexporter_wal_shutdown_drain_duration_ms) AS 'Drain (ms)' FROM Metric WHERE service.name = 'pipeline-control-gateway' AND clusterName = {{cluster_name}} FACET podName SINCE 24 hours ago TIMESERIES AUTO"
+      }
+    }
   }
 
   # ══════════════════════════════════════════════════════════════════════════
-  # Page 6 — Pipeline Funnel
+  # Page 3 — Data Storage - S3 & EventBridge
   # ══════════════════════════════════════════════════════════════════════════
   page {
     name = "Data Storage - S3 & EventBridge"
@@ -590,7 +806,7 @@ resource "newrelic_one_dashboard" "this" {
   }
 
   # ══════════════════════════════════════════════════════════════════════════
-  # Page 4 — Glue & Optimizer Health
+  # Page 4 — Data Processing - SQS & Flink
   # ══════════════════════════════════════════════════════════════════════════
   page {
     name = "Data Processing - SQS & Flink"
@@ -811,7 +1027,7 @@ resource "newrelic_one_dashboard" "this" {
   }
 
   # ══════════════════════════════════════════════════════════════════════════
-  # Page 3 — Storage & Events (S3 + EventBridge)
+  # Page 5 — Glue & Optimizer Health
   # ══════════════════════════════════════════════════════════════════════════
   page {
     name = "Glue & Optimizer Health"
